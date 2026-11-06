@@ -1,0 +1,14 @@
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/railcore_core.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/railcore_sim.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/test_architecture.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/test_algorithms.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/test_integration.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/test_cache_hierarchy.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/test_virtual_memory.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/test.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/edit_cache.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/rebuild_cache.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/list_install_components.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/install.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/install/local.dir
+D:/coding/coa pbl 1/railcore-x/build/CMakeFiles/install/strip.dir

@@ -1,0 +1,162 @@
+Start testing: Nov 06 15:37 India Standard Time
+----------------------------------------------------------
+1/5 Testing: ArchitectureTests
+1/5 Test: ArchitectureTests
+Command: "D:/coding/coa pbl 1/railcore-x/build/test_architecture.exe"
+Directory: D:/coding/coa pbl 1/railcore-x/build
+"ArchitectureTests" start time: Nov 06 15:37 India Standard Time
+Output:
+----------------------------------------------------------
+=== RAILCORE X Architecture Tests ===
+Running cache_config_valid... PASSED
+Running memory_config_valid... PASSED
+Running io_config_valid... PASSED
+Running workload_config_valid... PASSED
+Running io_config_structs_initialized... PASSED
+Running replacement_policy_factory... PASSED
+Running ieee754_single_decomposition... PASSED
+Running ieee754_double_decomposition... PASSED
+Running address_decomposition... PASSED
+Running simulation_result_default_values... PASSED
+Running access_pattern_enum_valid... PASSED
+Running cache_block_valid... PASSED
+
+=== All Architecture Tests Passed ===
+<end of output>
+Test time =   0.17 sec
+----------------------------------------------------------
+Test Passed.
+"ArchitectureTests" end time: Nov 06 15:37 India Standard Time
+"ArchitectureTests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/5 Testing: AlgorithmTests
+2/5 Test: AlgorithmTests
+Command: "D:/coding/coa pbl 1/railcore-x/build/test_algorithms.exe"
+Directory: D:/coding/coa pbl 1/railcore-x/build
+"AlgorithmTests" start time: Nov 06 15:37 India Standard Time
+Output:
+----------------------------------------------------------
+=== RAILCORE X Algorithm Tests ===
+Running cache_set_associativity... PASSED
+Running cache_sizes_positive... PASSED
+Running block_sizes_valid... PASSED
+Running page_size_valid... PASSED
+Running tlb_size_valid... PASSED
+Running ieee754_fare... PASSED
+Running amat_calculation... PASSED
+Running lru_replacement... PASSED
+Running fifo_replacement... PASSED
+
+=== All Algorithm Tests Passed ===
+<end of output>
+Test time =   0.07 sec
+----------------------------------------------------------
+Test Passed.
+"AlgorithmTests" end time: Nov 06 15:37 India Standard Time
+"AlgorithmTests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/5 Testing: IntegrationTests
+3/5 Test: IntegrationTests
+Command: "D:/coding/coa pbl 1/railcore-x/build/test_integration.exe"
+Directory: D:/coding/coa pbl 1/railcore-x/build
+"IntegrationTests" start time: Nov 06 15:37 India Standard Time
+Output:
+----------------------------------------------------------
+=== RAILCORE X Integration Tests ===
+Running config_parsing... PASSED
+Running engine_initialization... [INFO] SimulationEngine: Reset to initial state
+[INFO] SimulationEngine: Configuration loaded: 50 requests
+PASSED
+Running engine_run... [INFO] SimulationEngine: Reset to initial state
+[INFO] SimulationEngine: Configuration loaded: 100 requests
+[INFO] SimulationEngine: Reset to initial state
+PASSED
+Running cache_statistics_valid... [INFO] SimulationEngine: Reset to initial state
+[INFO] SimulationEngine: Configuration loaded: 500 requests
+[INFO] SimulationEngine: Reset to initial state
+PASSED
+Running vm_statistics_valid... [INFO] SimulationEngine: Reset to initial state
+[INFO] SimulationEngine: Configuration loaded: 1000 requests
+[INFO] SimulationEngine: Reset to initial state
+PASSED
+Running fare_calculation... [INFO] SimulationEngine: Reset to initial state
+[INFO] SimulationEngine: Configuration loaded: 10 requests
+[INFO] SimulationEngine: Reset to initial state
+PASSED
+Running workload_type_detection... PASSED
+
+=== All Integration Tests Passed ===
+<end of output>
+Test time =   0.12 sec
+----------------------------------------------------------
+Test Passed.
+"IntegrationTests" end time: Nov 06 15:37 India Standard Time
+"IntegrationTests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/5 Testing: CacheHierarchyTests
+4/5 Test: CacheHierarchyTests
+Command: "D:/coding/coa pbl 1/railcore-x/build/test_cache_hierarchy.exe"
+Directory: D:/coding/coa pbl 1/railcore-x/build
+"CacheHierarchyTests" start time: Nov 06 15:37 India Standard Time
+Output:
+----------------------------------------------------------
+=== RAILCORE X Cache Hierarchy Tests ===
+Running cache_direct_mapped_hit_miss... PASSED
+Running cache_4_way_associative... PASSED
+Running cache_tag_index_offset_decomposition... PASSED
+Running cache_8_way_associativity... PASSED
+Running cache_fifo_replacement... PASSED
+Running cache_lru_replacement... PASSED
+Running cache_cascade_on_miss... PASSED
+Running cache_statistics_valid... PASSED
+Running cache_amat_calculation... PASSED
+Running cache_ram_access_on_miss... PASSED
+Running cache_lifecycle_reset... PASSED
+
+=== All Cache Hierarchy Tests Passed ===
+<end of output>
+Test time =   0.18 sec
+----------------------------------------------------------
+Test Passed.
+"CacheHierarchyTests" end time: Nov 06 15:37 India Standard Time
+"CacheHierarchyTests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/5 Testing: VirtualMemoryTests
+5/5 Test: VirtualMemoryTests
+Command: "D:/coding/coa pbl 1/railcore-x/build/test_virtual_memory.exe"
+Directory: D:/coding/coa pbl 1/railcore-x/build
+"VirtualMemoryTests" start time: Nov 06 15:37 India Standard Time
+Output:
+----------------------------------------------------------
+=== RAILCORE X Virtual Memory Tests ===
+Running tlb_tlb_hit... PASSED
+Running tlb_miss_and_replacement... PASSED
+Running page_table_hit... PASSED
+Running page_fault_and_loading... PASSED
+Running free_frame_allocation... PASSED
+Running fifo_page_eviction...   page_faults=300, page_replacements=44
+PASSED
+Running lru_page_eviction... PASSED
+Running address_translation... PASSED
+Running physical_frame_limits... PASSED
+Running repeated_page_access... PASSED
+Running vm_with_cache_integration... PASSED
+Running tlb_invalidation_on_page_eviction... PASSED
+Running tlb_valid_after_frame_reuse... PASSED
+Running tlb_invalidations_counted... PASSED
+Running tlb_hits_after_resident_page... PASSED
+
+=== All Virtual Memory Tests Passed ===
+<end of output>
+Test time =   1.70 sec
+----------------------------------------------------------
+Test Passed.
+"VirtualMemoryTests" end time: Nov 06 15:37 India Standard Time
+"VirtualMemoryTests" time elapsed: 00:00:01
+----------------------------------------------------------
+
+End testing: Nov 06 15:37 India Standard Time

@@ -1,0 +1,7 @@
+TestSimulation 1 0.0538228
+ArchitectureTests 2 0.0834487
+AlgorithmTests 2 0.0329615
+IntegrationTests 2 0.0614321
+CacheHierarchyTests 1 0.180243
+VirtualMemoryTests 1 1.70091
+---

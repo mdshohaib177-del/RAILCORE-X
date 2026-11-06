@@ -1,0 +1,38 @@
+{
+  "cache": {
+    "l1_size": 32768,
+    "l1_block_size": 64,
+    "l1_associativity": 4,
+    "l1_replacement": "LRU",
+    "l2_size": 524288,
+    "l2_block_size": 64,
+    "l2_associativity": 8,
+    "l2_replacement": "LRU",
+    "l3_size": 8388608,
+    "l3_block_size": 64,
+    "l3_associativity": 16,
+    "l3_replacement": "FIFO"
+  },
+  "memory": {
+    "page_size": 4096,
+    "physical_memory_mb": 4096,
+    "swap_size_mb": 2048,
+    "tlb_size": 64,
+    "tlb_replacement": "LRU",
+    "page_replacement": "LRU"
+  },
+  "io": {
+    "dma_enabled": true,
+    "interrupt_latency_cycles": 4,
+    "dma_bandwidth_bytes": 1000000000,
+    "programmed_io_cycles_per_byte": 1
+  },
+  "workload": {
+    "request_count": 1000,
+    "pattern": "hotspot",
+    "seed": 42,
+    "fare_base": 150.00,
+    "tax_rate": 0.18,
+    "reservation_charge": 25.00
+  }
+}

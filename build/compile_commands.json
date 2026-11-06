@@ -1,0 +1,68 @@
+[
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\railcore_core.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\railcore_core.dir\\src\\core\\simulation_engine.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\src\\core\\simulation_engine.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/src/core/simulation_engine.cpp",
+  "output": "CMakeFiles/railcore_core.dir/src/core/simulation_engine.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\railcore_core.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\railcore_core.dir\\src\\core\\config_manager.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\src\\core\\config_manager.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/src/core/config_manager.cpp",
+  "output": "CMakeFiles/railcore_core.dir/src/core/config_manager.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\railcore_core.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\railcore_core.dir\\src\\core\\logger.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\src\\core\\logger.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/src/core/logger.cpp",
+  "output": "CMakeFiles/railcore_core.dir/src/core/logger.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\railcore_core.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\railcore_core.dir\\src\\cache\\cache_hierarchy.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\src\\cache\\cache_hierarchy.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/src/cache/cache_hierarchy.cpp",
+  "output": "CMakeFiles/railcore_core.dir/src/cache/cache_hierarchy.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\railcore_core.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\railcore_core.dir\\src\\memory\\virtual_memory.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\src\\memory\\virtual_memory.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/src/memory/virtual_memory.cpp",
+  "output": "CMakeFiles/railcore_core.dir/src/memory/virtual_memory.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\railcore_sim.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\railcore_sim.dir\\src\\main.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\src\\main.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/src/main.cpp",
+  "output": "CMakeFiles/railcore_sim.dir/src/main.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\test_architecture.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\test_architecture.dir\\tests\\cpp\\test_architecture.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\tests\\cpp\\test_architecture.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/tests/cpp/test_architecture.cpp",
+  "output": "CMakeFiles/test_architecture.dir/tests/cpp/test_architecture.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\test_algorithms.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\test_algorithms.dir\\tests\\cpp\\test_algorithms.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\tests\\cpp\\test_algorithms.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/tests/cpp/test_algorithms.cpp",
+  "output": "CMakeFiles/test_algorithms.dir/tests/cpp/test_algorithms.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\test_integration.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\test_integration.dir\\tests\\cpp\\test_integration.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\tests\\cpp\\test_integration.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/tests/cpp/test_integration.cpp",
+  "output": "CMakeFiles/test_integration.dir/tests/cpp/test_integration.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\test_cache_hierarchy.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\test_cache_hierarchy.dir\\tests\\cpp\\test_cache_hierarchy.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\tests\\cpp\\test_cache_hierarchy.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/tests/cpp/test_cache_hierarchy.cpp",
+  "output": "CMakeFiles/test_cache_hierarchy.dir/tests/cpp/test_cache_hierarchy.cpp.obj"
+},
+{
+  "directory": "D:/coding/coa pbl 1/railcore-x/build",
+  "command": "C:\\msys64\\ucrt64\\bin\\c++.exe  @CMakeFiles\\test_virtual_memory.dir\\includes_CXX.rsp -g -std=gnu++17 -Wall -Wextra -Wpedantic -o CMakeFiles\\test_virtual_memory.dir\\tests\\cpp\\test_virtual_memory.cpp.obj -c \"D:\\coding\\coa pbl 1\\railcore-x\\tests\\cpp\\test_virtual_memory.cpp\"",
+  "file": "D:/coding/coa pbl 1/railcore-x/tests/cpp/test_virtual_memory.cpp",
+  "output": "CMakeFiles/test_virtual_memory.dir/tests/cpp/test_virtual_memory.cpp.obj"
+}
+]

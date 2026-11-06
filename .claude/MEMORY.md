@@ -1,0 +1,2 @@
+- LRU replacement policy fix: Changed selection from MAX to MIN counter for correct LRU behavior
+- Fixed get_stats() to call calculate_statistics() before returning cache metrics
