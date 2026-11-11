@@ -296,6 +296,7 @@ public:
         result.total_minor = result.base_fare_minor + result.tax_minor + result.reservation_minor - result.discount_minor;
 
         // Compute double values for backward compatibility
+        result.tax_amount = static_cast<double>(result.tax_minor) / 100.0;
         result.discount = static_cast<double>(result.discount_minor) / 100.0;
         result.payable_amount = static_cast<double>(result.total_minor) / 100.0;
         result.cancellation_charge = 0.0;
