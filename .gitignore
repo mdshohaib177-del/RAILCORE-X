@@ -1,0 +1,19 @@
+# CMake build files
+build/
+cmake-build-*/
+
+# Compiled binaries
+*.exe
+*.o
+*.obj
+*.a
+*.dll
+*.so
+
+# Debug and temporary files
+*.d
+*.log
+
+# IDE files
+.vscode/
+.idea/

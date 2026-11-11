@@ -120,11 +120,16 @@ if(BUILD_TESTS)
     add_executable(test_virtual_memory tests/cpp/test_virtual_memory.cpp)
     target_link_libraries(test_virtual_memory PRIVATE railcore_core)
 
+    # IEEE 754 Floating-Point Intelligence Engine tests
+    add_executable(test_ieee754 tests/cpp/test_ieee754.cpp)
+    target_link_libraries(test_ieee754 PRIVATE railcore_core)
+
     add_test(NAME ArchitectureTests COMMAND test_architecture)
     add_test(NAME AlgorithmTests COMMAND test_algorithms)
     add_test(NAME IntegrationTests COMMAND test_integration)
     add_test(NAME CacheHierarchyTests COMMAND test_cache_hierarchy)
     add_test(NAME VirtualMemoryTests COMMAND test_virtual_memory)
+    add_test(NAME IEEE754Tests COMMAND test_ieee754)
 endif()
 
 # ============================================================================

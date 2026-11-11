@@ -1,2 +1,0 @@
-C:\msys64\ucrt64\bin\ar.exe qc librailcore_core.a CMakeFiles/railcore_core.dir/src/core/simulation_engine.cpp.obj CMakeFiles/railcore_core.dir/src/core/config_manager.cpp.obj CMakeFiles/railcore_core.dir/src/core/logger.cpp.obj CMakeFiles/railcore_core.dir/src/cache/cache_hierarchy.cpp.obj CMakeFiles/railcore_core.dir/src/memory/virtual_memory.cpp.obj
-C:\msys64\ucrt64\bin\ranlib.exe librailcore_core.a

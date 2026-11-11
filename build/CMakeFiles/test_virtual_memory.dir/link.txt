@@ -1,3 +1,0 @@
-C:\msys64\ucrt64\bin\cmake.exe -E rm -f CMakeFiles\test_virtual_memory.dir/objects.a
-C:\msys64\ucrt64\bin\ar.exe qc CMakeFiles\test_virtual_memory.dir/objects.a @CMakeFiles\test_virtual_memory.dir\objects1.rsp
-C:\msys64\ucrt64\bin\c++.exe -g -Wl,--whole-archive CMakeFiles\test_virtual_memory.dir/objects.a -Wl,--no-whole-archive -o test_virtual_memory.exe -Wl,--out-implib,libtest_virtual_memory.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\test_virtual_memory.dir\linkLibs.rsp

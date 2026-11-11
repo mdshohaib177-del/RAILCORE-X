@@ -16,6 +16,11 @@ struct WorkloadConfig {
     bool peak_load = false;
     double peak_multiplier = 2.0;
 
+    // Additional fare configuration
+    double discount_rate = 0.0;
+    double max_discount = 0.50;
+    double cancellation_charge_pct = 10.0;
+
     AccessPattern get_pattern() const {
         if (pattern == "sequential") return AccessPattern::SEQUENTIAL;
         if (pattern == "random") return AccessPattern::RANDOM;
@@ -31,4 +36,4 @@ struct WorkloadConfig {
     }
 };
 
-}
+} // namespace railcore
