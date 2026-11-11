@@ -71,6 +71,7 @@ set(IEEE754_HEADERS
 set(IO_HEADERS
     src/io_interface/io_config.h
     src/io_interface/device.h
+    src/io_interface/io_module.h
 )
 
 # Workload module interface
@@ -124,12 +125,17 @@ if(BUILD_TESTS)
     add_executable(test_ieee754 tests/cpp/test_ieee754.cpp)
     target_link_libraries(test_ieee754 PRIVATE railcore_core)
 
+    # I/O System Simulation Engine tests
+    add_executable(test_io tests/cpp/test_io.cpp)
+    target_link_libraries(test_io PRIVATE railcore_core)
+
     add_test(NAME ArchitectureTests COMMAND test_architecture)
     add_test(NAME AlgorithmTests COMMAND test_algorithms)
     add_test(NAME IntegrationTests COMMAND test_integration)
     add_test(NAME CacheHierarchyTests COMMAND test_cache_hierarchy)
     add_test(NAME VirtualMemoryTests COMMAND test_virtual_memory)
     add_test(NAME IEEE754Tests COMMAND test_ieee754)
+    add_test(NAME IOTests COMMAND test_io)
 endif()
 
 # ============================================================================

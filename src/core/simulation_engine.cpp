@@ -141,6 +141,12 @@ SimulationResult SimulationEngine::run() {
     );
     result_.total_fare = fare;
 
+    // Perform I/O simulation comparison (simulating typical railway ticket data transfer)
+    perform_io_comparison(4096, 10); // 4KB data, 10 cycle device latency
+    perform_pio_simulation(4096, 10);
+    perform_interrupt_simulation(4096, 10, 1);
+    perform_dma_simulation(4096, 10, 4);
+
     auto end_time = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
     result_.elapsed_ms = duration.count();
@@ -273,6 +279,131 @@ FareBreakdown SimulationEngine::calculate_refund(double total_paid, double cance
     result_.fare.last_calculation = breakdown;
 
     return breakdown;
+}
+
+void SimulationEngine::perform_pio_simulation(uint64_t data_size, uint64_t device_latency) {
+    ProgrammedIO::Config pio_cfg;
+    pio_cfg.polling_interval_cycles = 1;
+    pio_cfg.polling_cost_cycles = 1;
+    pio_cfg.transfer_cost_per_byte = 1;
+    pio_cfg.device_ready_latency = device_latency;
+
+    ProgrammedIO pio(pio_cfg);
+    auto metrics = pio.simulate_sequential_transfer(data_size, device_latency);
+
+    result_.io_comparison.pio.total_polling_ops = metrics.total_polling_ops;
+    result_.io_comparison.pio.cpu_polling_cycles = metrics.cpu_polling_cycles;
+    result_.io_comparison.pio.cpu_data_transfer_cycles = metrics.cpu_data_transfer_cycles;
+    result_.io_comparison.pio.cpu_busy_cycles = metrics.cpu_busy_cycles;
+    result_.io_comparison.pio.device_waiting_cycles = metrics.device_waiting_cycles;
+    result_.io_comparison.pio.transfer_cycles = metrics.transfer_cycles;
+    result_.io_comparison.pio.total_elapsed_cycles = metrics.total_elapsed_cycles;
+    result_.io_comparison.pio.data_transferred = metrics.data_transferred;
+    result_.io_comparison.pio.cpu_utilization = metrics.cpu_utilization;
+    result_.io_comparison.pio.throughput = metrics.throughput;
+    result_.io_comparison.pio.overhead_cycles = metrics.overhead_cycles;
+}
+
+void SimulationEngine::perform_interrupt_simulation(uint64_t data_size, uint64_t device_latency,
+                                                      uint64_t request_count) {
+    InterruptDrivenIO::Config int_cfg;
+    int_cfg.interrupt_latency_cycles = 4;
+    int_cfg.interrupt_handling_cycles = 10;
+    int_cfg.context_switch_cycles = 20;
+    int_cfg.transfer_cost_per_byte = 1;
+
+    InterruptDrivenIO int_io(int_cfg);
+    auto metrics = int_io.simulate_multi_request(data_size, device_latency, request_count);
+
+    result_.io_comparison.interrupt.interrupt_count = metrics.interrupt_count;
+    result_.io_comparison.interrupt.interrupt_handling_cycles = metrics.interrupt_handling_cycles;
+    result_.io_comparison.interrupt.context_switch_overhead = metrics.context_switch_overhead;
+    result_.io_comparison.interrupt.cpu_busy_cycles = metrics.cpu_busy_cycles;
+    result_.io_comparison.interrupt.device_waiting_cycles = metrics.device_waiting_cycles;
+    result_.io_comparison.interrupt.transfer_cycles = metrics.transfer_cycles;
+    result_.io_comparison.interrupt.total_elapsed_cycles = metrics.total_elapsed_cycles;
+    result_.io_comparison.interrupt.data_transferred = metrics.data_transferred;
+    result_.io_comparison.interrupt.cpu_utilization = metrics.cpu_utilization;
+    result_.io_comparison.interrupt.throughput = metrics.throughput;
+    result_.io_comparison.interrupt.overhead_cycles = metrics.overhead_cycles;
+}
+
+void SimulationEngine::perform_dma_simulation(uint64_t data_size, uint64_t device_latency,
+                                                 uint64_t transfer_size_kb) {
+    DMAController::Config dma_cfg;
+    dma_cfg.dma_setup_cycles = 10;
+    dma_cfg.bandwidth_bytes_per_cycle = 8;
+    dma_cfg.completion_interrupt_cycles = 15;
+
+    DMAController dma(dma_cfg);
+    auto metrics = dma.simulate_bulk_transfer(data_size, device_latency, transfer_size_kb);
+
+    result_.io_comparison.dma.dma_setup_cycles = metrics.dma_setup_cycles;
+    result_.io_comparison.dma.dma_transfer_cycles = metrics.dma_transfer_cycles;
+    result_.io_comparison.dma.cpu_busy_cycles = metrics.cpu_busy_cycles;
+    result_.io_comparison.dma.completion_interrupt_overhead = metrics.completion_interrupt_overhead;
+    result_.io_comparison.dma.total_elapsed_cycles = metrics.total_elapsed_cycles;
+    result_.io_comparison.dma.data_transferred = metrics.data_transferred;
+    result_.io_comparison.dma.cpu_utilization = metrics.cpu_utilization;
+    result_.io_comparison.dma.throughput = metrics.throughput;
+    result_.io_comparison.dma.overhead_cycles = metrics.overhead_cycles;
+    result_.io_comparison.dma.device_waiting_cycles = metrics.device_waiting_cycles;
+    result_.io_comparison.dma.transfer_cycles = metrics.transfer_cycles;
+}
+
+void SimulationEngine::perform_io_comparison(uint64_t data_size, uint64_t device_latency) {
+    IOComparator::Config comp_cfg;
+    comp_cfg.device_latency_cycles = device_latency;
+    comp_cfg.transfer_bytes = data_size;
+    comp_cfg.workload = {"Comparison", data_size, device_latency, 1, 64.0};
+
+    IOComparator comparator(comp_cfg);
+    auto comparison = comparator.compare_all(data_size, device_latency);
+
+    // Copy PIO results
+    result_.io_comparison.pio.total_polling_ops = comparison.pio.total_polling_ops;
+    result_.io_comparison.pio.cpu_polling_cycles = comparison.pio.cpu_polling_cycles;
+    result_.io_comparison.pio.cpu_data_transfer_cycles = comparison.pio.cpu_data_transfer_cycles;
+    result_.io_comparison.pio.cpu_busy_cycles = comparison.pio.cpu_busy_cycles;
+    result_.io_comparison.pio.device_waiting_cycles = comparison.pio.device_waiting_cycles;
+    result_.io_comparison.pio.transfer_cycles = comparison.pio.transfer_cycles;
+    result_.io_comparison.pio.total_elapsed_cycles = comparison.pio.total_elapsed_cycles;
+    result_.io_comparison.pio.data_transferred = comparison.pio.data_transferred;
+    result_.io_comparison.pio.cpu_utilization = comparison.pio.cpu_utilization;
+    result_.io_comparison.pio.throughput = comparison.pio.throughput;
+    result_.io_comparison.pio.overhead_cycles = comparison.pio.overhead_cycles;
+
+    // Copy Interrupt results
+    result_.io_comparison.interrupt.interrupt_count = comparison.interrupt.interrupt_count;
+    result_.io_comparison.interrupt.interrupt_handling_cycles = comparison.interrupt.interrupt_handling_cycles;
+    result_.io_comparison.interrupt.context_switch_overhead = comparison.interrupt.context_switch_overhead;
+    result_.io_comparison.interrupt.cpu_busy_cycles = comparison.interrupt.cpu_busy_cycles;
+    result_.io_comparison.interrupt.device_waiting_cycles = comparison.interrupt.device_waiting_cycles;
+    result_.io_comparison.interrupt.transfer_cycles = comparison.interrupt.transfer_cycles;
+    result_.io_comparison.interrupt.total_elapsed_cycles = comparison.interrupt.total_elapsed_cycles;
+    result_.io_comparison.interrupt.data_transferred = comparison.interrupt.data_transferred;
+    result_.io_comparison.interrupt.cpu_utilization = comparison.interrupt.cpu_utilization;
+    result_.io_comparison.interrupt.throughput = comparison.interrupt.throughput;
+    result_.io_comparison.interrupt.overhead_cycles = comparison.interrupt.overhead_cycles;
+
+    // Copy DMA results
+    result_.io_comparison.dma.dma_setup_cycles = comparison.dma.dma_setup_cycles;
+    result_.io_comparison.dma.dma_transfer_cycles = comparison.dma.dma_transfer_cycles;
+    result_.io_comparison.dma.cpu_busy_cycles = comparison.dma.cpu_busy_cycles;
+    result_.io_comparison.dma.completion_interrupt_overhead = comparison.dma.completion_interrupt_overhead;
+    result_.io_comparison.dma.total_elapsed_cycles = comparison.dma.total_elapsed_cycles;
+    result_.io_comparison.dma.data_transferred = comparison.dma.data_transferred;
+    result_.io_comparison.dma.cpu_utilization = comparison.dma.cpu_utilization;
+    result_.io_comparison.dma.throughput = comparison.dma.throughput;
+    result_.io_comparison.dma.overhead_cycles = comparison.dma.overhead_cycles;
+    result_.io_comparison.dma.device_waiting_cycles = comparison.dma.device_waiting_cycles;
+    result_.io_comparison.dma.transfer_cycles = comparison.dma.transfer_cycles;
+
+    // Copy comparison results
+    result_.io_comparison.pio_vs_interrupt_speedup = comparison.pio_vs_interrupt_speedup;
+    result_.io_comparison.pio_vs_dma_speedup = comparison.pio_vs_dma_speedup;
+    result_.io_comparison.interrupt_vs_dma_speedup = comparison.interrupt_vs_dma_speedup;
+    result_.io_comparison.best_method = comparison.best_method_name;
 }
 
 } // namespace railcore

@@ -65,6 +65,59 @@ struct SimulationResult {
     };
     IOStats io;
 
+    struct PIOMetricsDetail {
+        uint64_t total_polling_ops = 0;
+        uint64_t cpu_polling_cycles = 0;
+        uint64_t cpu_data_transfer_cycles = 0;
+        uint64_t cpu_busy_cycles = 0;
+        uint64_t device_waiting_cycles = 0;
+        uint64_t transfer_cycles = 0;
+        uint64_t total_elapsed_cycles = 0;
+        uint64_t data_transferred = 0;
+        double cpu_utilization = 0.0;
+        double throughput = 0.0;
+        uint64_t overhead_cycles = 0;
+    };
+
+    struct InterruptMetricsDetail {
+        uint64_t interrupt_count = 0;
+        uint64_t interrupt_handling_cycles = 0;
+        uint64_t context_switch_overhead = 0;
+        uint64_t cpu_busy_cycles = 0;
+        uint64_t device_waiting_cycles = 0;
+        uint64_t transfer_cycles = 0;
+        uint64_t total_elapsed_cycles = 0;
+        uint64_t data_transferred = 0;
+        double cpu_utilization = 0.0;
+        double throughput = 0.0;
+        uint64_t overhead_cycles = 0;
+    };
+
+    struct DAMetricsDetail {
+        uint64_t dma_setup_cycles = 0;
+        uint64_t dma_transfer_cycles = 0;
+        uint64_t cpu_busy_cycles = 0;
+        uint64_t completion_interrupt_overhead = 0;
+        uint64_t total_elapsed_cycles = 0;
+        uint64_t data_transferred = 0;
+        double cpu_utilization = 0.0;
+        double throughput = 0.0;
+        uint64_t overhead_cycles = 0;
+        uint64_t device_waiting_cycles = 0;
+        uint64_t transfer_cycles = 0;
+    };
+
+    struct IOComparisonDetail {
+        PIOMetricsDetail pio;
+        InterruptMetricsDetail interrupt;
+        DAMetricsDetail dma;
+        std::string best_method;
+        double pio_vs_interrupt_speedup = 1.0;
+        double pio_vs_dma_speedup = 1.0;
+        double interrupt_vs_dma_speedup = 1.0;
+    };
+    IOComparisonDetail io_comparison;
+
     struct WorkloadStats {
         uint64_t request_count = 0;
         std::string pattern;

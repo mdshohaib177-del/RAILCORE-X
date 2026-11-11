@@ -15,6 +15,7 @@
 #include "../memory/memory_config.h"
 #include "../memory/virtual_memory.h"
 #include "../io_interface/io_config.h"
+#include "../io_interface/io_module.h"
 #include "../workload/workload_config.h"
 #include "../ieee754/ieee754.h"
 
@@ -63,6 +64,14 @@ private:
     void cache_access(uint64_t paddr, uint64_t req_id, uint64_t& cycles);
     void perform_fare_calculation(double base_fare, double tax_rate, double reservation);
     void perform_precision_analysis();
+
+    // I/O Simulation methods
+    void perform_pio_simulation(uint64_t data_size, uint64_t device_latency);
+    void perform_interrupt_simulation(uint64_t data_size, uint64_t device_latency,
+                                        uint64_t request_count = 1);
+    void perform_dma_simulation(uint64_t data_size, uint64_t device_latency,
+                                  uint64_t transfer_size_kb = 4096);
+    void perform_io_comparison(uint64_t data_size, uint64_t device_latency);
 };
 
 } // namespace railcore

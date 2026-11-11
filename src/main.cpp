@@ -173,6 +173,48 @@ int main(int argc, char* argv[]) {
     output["ieee754_stats"] = ieee754_stats;
     output["ieee754"] = ieee754_stats;
 
+    // I/O Statistics
+    json io_stats;
+    io_stats["pio"]["total_polling_ops"] = result.io_comparison.pio.total_polling_ops;
+    io_stats["pio"]["cpu_polling_cycles"] = result.io_comparison.pio.cpu_polling_cycles;
+    io_stats["pio"]["cpu_busy_cycles"] = result.io_comparison.pio.cpu_busy_cycles;
+    io_stats["pio"]["device_waiting_cycles"] = result.io_comparison.pio.device_waiting_cycles;
+    io_stats["pio"]["transfer_cycles"] = result.io_comparison.pio.transfer_cycles;
+    io_stats["pio"]["total_elapsed_cycles"] = result.io_comparison.pio.total_elapsed_cycles;
+    io_stats["pio"]["data_transferred"] = result.io_comparison.pio.data_transferred;
+    io_stats["pio"]["cpu_utilization"] = result.io_comparison.pio.cpu_utilization;
+    io_stats["pio"]["throughput"] = result.io_comparison.pio.throughput;
+    io_stats["pio"]["overhead_cycles"] = result.io_comparison.pio.overhead_cycles;
+
+    io_stats["interrupt"]["interrupt_count"] = result.io_comparison.interrupt.interrupt_count;
+    io_stats["interrupt"]["interrupt_handling_cycles"] = result.io_comparison.interrupt.interrupt_handling_cycles;
+    io_stats["interrupt"]["context_switch_overhead"] = result.io_comparison.interrupt.context_switch_overhead;
+    io_stats["interrupt"]["cpu_busy_cycles"] = result.io_comparison.interrupt.cpu_busy_cycles;
+    io_stats["interrupt"]["device_waiting_cycles"] = result.io_comparison.interrupt.device_waiting_cycles;
+    io_stats["interrupt"]["transfer_cycles"] = result.io_comparison.interrupt.transfer_cycles;
+    io_stats["interrupt"]["total_elapsed_cycles"] = result.io_comparison.interrupt.total_elapsed_cycles;
+    io_stats["interrupt"]["data_transferred"] = result.io_comparison.interrupt.data_transferred;
+    io_stats["interrupt"]["cpu_utilization"] = result.io_comparison.interrupt.cpu_utilization;
+    io_stats["interrupt"]["throughput"] = result.io_comparison.interrupt.throughput;
+    io_stats["interrupt"]["overhead_cycles"] = result.io_comparison.interrupt.overhead_cycles;
+
+    io_stats["dma"]["dma_setup_cycles"] = result.io_comparison.dma.dma_setup_cycles;
+    io_stats["dma"]["dma_transfer_cycles"] = result.io_comparison.dma.dma_transfer_cycles;
+    io_stats["dma"]["cpu_busy_cycles"] = result.io_comparison.dma.cpu_busy_cycles;
+    io_stats["dma"]["completion_interrupt_overhead"] = result.io_comparison.dma.completion_interrupt_overhead;
+    io_stats["dma"]["total_elapsed_cycles"] = result.io_comparison.dma.total_elapsed_cycles;
+    io_stats["dma"]["data_transferred"] = result.io_comparison.dma.data_transferred;
+    io_stats["dma"]["cpu_utilization"] = result.io_comparison.dma.cpu_utilization;
+    io_stats["dma"]["throughput"] = result.io_comparison.dma.throughput;
+    io_stats["dma"]["overhead_cycles"] = result.io_comparison.dma.overhead_cycles;
+
+    io_stats["comparison"]["pio_vs_interrupt_speedup"] = result.io_comparison.pio_vs_interrupt_speedup;
+    io_stats["comparison"]["pio_vs_dma_speedup"] = result.io_comparison.pio_vs_dma_speedup;
+    io_stats["comparison"]["interrupt_vs_dma_speedup"] = result.io_comparison.interrupt_vs_dma_speedup;
+    io_stats["comparison"]["best_method"] = result.io_comparison.best_method;
+
+    output["io_stats"] = io_stats;
+
     std::cout << output.dump() << "\n";
     return 0;
 }
