@@ -120,6 +120,59 @@ int main(int argc, char* argv[]) {
     output["vm_stats"]["page_faults"] = result.vm.page_faults;
     output["total_fare"] = result.total_fare;
 
+    json fare_breakdown;
+    fare_breakdown["base_fare"] = result.fare.last_calculation.base_fare;
+    fare_breakdown["tax_amount"] = result.fare.last_calculation.tax_amount;
+    fare_breakdown["reservation_charge"] = result.fare.last_calculation.reservation_charge;
+    fare_breakdown["discount"] = result.fare.last_calculation.discount;
+    fare_breakdown["cancellation_charge"] = result.fare.last_calculation.cancellation_charge;
+    fare_breakdown["refund_amount"] = result.fare.last_calculation.refund_amount;
+    fare_breakdown["payable_amount"] = result.fare.last_calculation.payable_amount;
+    fare_breakdown["base_minor"] = result.fare.last_calculation.base_fare_minor;
+    fare_breakdown["tax_minor"] = result.fare.last_calculation.tax_minor;
+    fare_breakdown["reservation_minor"] = result.fare.last_calculation.reservation_minor;
+    fare_breakdown["discount_minor"] = result.fare.last_calculation.discount_minor;
+    fare_breakdown["total_minor"] = result.fare.last_calculation.total_minor;
+    fare_breakdown["cancellation_minor"] = result.fare.last_calculation.cancellation_minor;
+    fare_breakdown["refund_minor"] = result.fare.last_calculation.refund_minor;
+    output["fare_breakdown"] = fare_breakdown;
+
+    json ieee754_stats;
+    ieee754_stats["calculations"] = result.ieee754.calculations;
+    ieee754_stats["binary32_ops"] = result.ieee754.binary32_ops;
+    ieee754_stats["binary64_ops"] = result.ieee754.binary64_ops;
+    ieee754_stats["precision_errors"] = result.ieee754.precision_errors;
+    ieee754_stats["single_to_double_conversions"] = result.ieee754.single_to_double_conversions;
+    ieee754_stats["double_to_single_conversions"] = result.ieee754.double_to_single_conversions;
+
+    json binary32_reprs(json::array());
+    for (const auto& bin : result.ieee754.binary32_representations) {
+        binary32_reprs.push_back(bin);
+    }
+    ieee754_stats["binary32_representations"] = binary32_reprs;
+
+    json binary64_reprs(json::array());
+    for (const auto& bin : result.ieee754.binary64_representations) {
+        binary64_reprs.push_back(bin);
+    }
+    ieee754_stats["binary64_representations"] = binary64_reprs;
+
+    json precision_comparisons(json::array());
+    for (const auto& pc : result.ieee754.precision_comparisons) {
+        json p;
+        p["reference_value"] = pc.reference_value;
+        p["single_value"] = pc.single_value;
+        p["double_value"] = pc.double_value;
+        p["single_reconstruction"] = pc.single_reconstruction;
+        p["has_precision_loss"] = pc.has_precision_loss;
+        p["representation_error"] = pc.representation_error;
+        precision_comparisons.push_back(p);
+    }
+    ieee754_stats["precision_comparisons"] = precision_comparisons;
+
+    output["ieee754_stats"] = ieee754_stats;
+    output["ieee754"] = ieee754_stats;
+
     std::cout << output.dump() << "\n";
     return 0;
 }

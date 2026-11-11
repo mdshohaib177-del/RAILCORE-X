@@ -28,7 +28,6 @@ void SimulationEngine::reset() {
     current_cycle_ = 0;
     result_ = SimulationResult{};
 
-    // Reset statistics
     result_.L1 = SimulationResult::CacheLevel{};
     result_.L2 = SimulationResult::CacheLevel{};
     result_.L3 = SimulationResult::CacheLevel{};
@@ -45,11 +44,9 @@ SimulationResult SimulationEngine::run() {
 
     reset();
 
-    // Initialize virtual memory
     auto& mem_cfg = config_manager_.getMemoryConfig();
     virtual_memory_ = std::make_unique<VirtualMemory>(mem_cfg);
 
-    // Initialize cache hierarchy
     auto& cache_cfg = config_manager_.getCacheConfig();
     CacheConfig l1 = cache_cfg;
     l1.hit_latency = 1;
@@ -78,7 +75,6 @@ SimulationResult SimulationEngine::run() {
     std::uniform_int_distribution<uint64_t> addr_range(0x0, 0xFFFFF000ULL);
 
     for (uint64_t i = 0; i < request_count; ++i) {
-        // Generate virtual address based on pattern
         uint64_t virt_addr;
         if (pattern == "sequential") {
             uint64_t page_offset = i / 4;
@@ -97,18 +93,27 @@ SimulationResult SimulationEngine::run() {
             }
         }
 
-        // Process request: VA -> VM translation -> Cache access
         process_request(i, virt_addr);
         result_.total_cycles = current_cycle_;
+
+        // Perform fare calculation at intervals for simulation realism
+        if (i > 0 && i % 100 == 0) {
+            perform_fare_calculation(work.fare_base, work.tax_rate, work.reservation_charge);
+        }
+
+        // Perform IEEE 754 precision analysis periodically
+        if (i % 50 == 0 && i > 0) {
+            perform_precision_analysis();
+        }
     }
 
-    // Update statistics from VM and cache hierarchy
     auto vm_stats = virtual_memory_->get_statistics();
     auto cache_stats = cache_hierarchy_->get_stats();
 
     result_.vm.tlb_hits = static_cast<uint64_t>(vm_stats.tlb_hits);
     result_.vm.tlb_misses = static_cast<uint64_t>(vm_stats.tlb_misses);
     result_.vm.page_faults = static_cast<uint64_t>(vm_stats.page_faults);
+    result_.vm.page_walks = static_cast<uint64_t>(vm_stats.page_table_walks);
     result_.vm.tlb_hit_ratio = vm_stats.tlb_hit_ratio;
 
     result_.L1.accesses = cache_stats.l1_accesses;
@@ -128,11 +133,11 @@ SimulationResult SimulationEngine::run() {
 
     result_.amat = cache_stats.amat;
 
-    // Calculate total fare
     double fare = calculate_fare(
         work.fare_base,
         work.tax_rate,
-        work.reservation_charge
+        work.reservation_charge,
+        work.discount_rate
     );
     result_.total_fare = fare;
 
@@ -145,23 +150,18 @@ SimulationResult SimulationEngine::run() {
 }
 
 void SimulationEngine::process_request(uint64_t req_id, uint64_t virt_addr) {
-    current_cycle_ += 1; // CPU cycle for generating address
+    current_cycle_ += 1;
 
-    // Virtual address translation
     uint64_t phys_addr;
     if (!translate_address(virt_addr, phys_addr)) {
-        // Page fault - already tracked in VM stats
         record_event(EventType::PAGE_FAULT, current_cycle_, req_id, virt_addr);
         return;
     }
 
-    // TLB event
     if (virt_addr >> 12 == phys_addr >> 12) {
-        // This check is wrong - let's just record TLB miss for now
         record_event(EventType::TLB_MISS, current_cycle_, req_id, virt_addr);
     }
 
-    // Cache access with cascading misses
     uint64_t cache_cycles = 0;
     cache_access(phys_addr, req_id, cache_cycles);
     current_cycle_ += cache_cycles;
@@ -172,20 +172,20 @@ bool SimulationEngine::translate_address(uint64_t vaddr, uint64_t& paddr) {
 }
 
 double SimulationEngine::calculate_fare(double base, double tax_pct, double reservation) {
-    double tax_amount = base * tax_pct;
-    double total = base + tax_amount + reservation;
+    return calculate_fare(base, tax_pct, reservation, 0.0);
+}
 
-    // IEEE 754 precision check
-    float single_total = static_cast<float>(total);
-    double exact_total = base + base * tax_pct + reservation;
-    double precision_error = std::abs(static_cast<double>(single_total) - exact_total);
+double SimulationEngine::calculate_fare(double base, double tax_pct, double reservation, double discount_pct) {
+    auto breakdown = FareCalculator::calculate_fare(
+        base, tax_pct, reservation, discount_pct
+    );
 
-    result_.ieee754.calculations++;
-    if (precision_error > 1e-5) {
-        result_.ieee754.precision_errors++;
-    }
+    result_.fare.calculations++;
+    result_.fare.total_revenue = breakdown.payable_amount;
+    result_.fare.last_calculation = breakdown;
+    result_.total_fare = breakdown.payable_amount;
 
-    return total;
+    return breakdown.payable_amount;
 }
 
 double SimulationEngine::calculate_amat(double l1_mr, double l2_mr, double l3_mr) {
@@ -214,6 +214,65 @@ void SimulationEngine::cache_access(uint64_t paddr, uint64_t req_id, uint64_t& c
     } else if (stats.l1_misses > 0) {
         record_event(EventType::CACHE_L1_MISS, current_cycle_, req_id, paddr);
     }
+}
+
+void SimulationEngine::perform_fare_calculation(double base_fare, double tax_rate, double reservation) {
+    auto breakdown = FareCalculator::calculate_fare(base_fare, tax_rate, reservation);
+
+    result_.fare.calculations++;
+    result_.fare.total_revenue += breakdown.payable_amount;
+    result_.fare.last_calculation = breakdown;
+
+    result_.ieee754.binary32_ops++;
+
+    auto components = IEEE754::decompose_single(static_cast<float>(base_fare));
+    result_.ieee754.single_to_double_conversions++;
+    result_.ieee754.binary32_representations.push_back(components.to_binary());
+
+    auto double_components = IEEE754::decompose_double(base_fare);
+    result_.ieee754.binary64_ops++;
+    result_.ieee754.binary64_representations.push_back(double_components.to_binary());
+}
+
+void SimulationEngine::perform_precision_analysis() {
+    double float_a = 150.0;
+    double float_b = 0.18;
+
+    auto a_comp = IEEE754::decompose_single(static_cast<float>(float_a));
+    auto b_comp = IEEE754::decompose_single(static_cast<float>(float_b));
+
+    result_.ieee754.binary32_representations.push_back(a_comp.to_binary());
+    result_.ieee754.binary32_representations.push_back(b_comp.to_binary());
+
+    (void)(static_cast<float>(float_a) * static_cast<float>(float_b));
+    (void)(float_a * float_b);
+
+    result_.ieee754.binary32_ops += 2;
+    result_.ieee754.binary64_ops += 2;
+
+    PrecisionComparison pc = IEEE754::compare_precision(float_a, static_cast<float>(float_a), float_a);
+    result_.ieee754.precision_comparisons.push_back(pc);
+
+    if (pc.has_precision_loss) {
+        result_.ieee754.precision_errors++;
+    }
+}
+
+FareBreakdown SimulationEngine::get_last_fare_breakdown() const {
+    return result_.fare.last_calculation;
+}
+
+FareBreakdown SimulationEngine::calculate_refund(double total_paid, double cancellation_pct) {
+    auto& work = config_manager_.getWorkloadConfig();
+    FareBreakdown breakdown = FareCalculator::calculate_refund(
+        total_paid, cancellation_pct, work.fare_base, work.tax_rate, work.reservation_charge
+    );
+
+    result_.fare.refunds++;
+    result_.fare.total_refunds += breakdown.refund_amount;
+    result_.fare.last_calculation = breakdown;
+
+    return breakdown;
 }
 
 } // namespace railcore

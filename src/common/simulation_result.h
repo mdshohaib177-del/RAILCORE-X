@@ -38,8 +38,24 @@ struct SimulationResult {
         uint64_t calculations = 0;
         uint64_t precision_errors = 0;
         double precision_loss = 0.0;
+        uint64_t binary32_ops = 0;
+        uint64_t binary64_ops = 0;
+        uint64_t single_to_double_conversions = 0;
+        uint64_t double_to_single_conversions = 0;
+        std::vector<PrecisionComparison> precision_comparisons;
+        std::vector<std::string> binary32_representations;
+        std::vector<std::string> binary64_representations;
     };
     IEEE754Stats ieee754;
+
+    struct FareStats {
+        uint64_t calculations = 0;
+        uint64_t refunds = 0;
+        double total_revenue = 0.0;
+        double total_refunds = 0.0;
+        FareBreakdown last_calculation;
+    };
+    FareStats fare;
 
     struct IOStats {
         uint64_t programmed_io_accesses = 0;
@@ -62,4 +78,4 @@ struct SimulationResult {
     std::vector<SimulationEvent> events;
 };
 
-}
+} // namespace railcore

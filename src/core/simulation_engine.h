@@ -16,6 +16,7 @@
 #include "../memory/virtual_memory.h"
 #include "../io_interface/io_config.h"
 #include "../workload/workload_config.h"
+#include "../ieee754/ieee754.h"
 
 namespace railcore {
 
@@ -34,6 +35,10 @@ public:
     const MemoryConfig& get_memory_config() const { return config_manager_.getMemoryConfig(); }
     const IOConfig& get_io_config() const { return config_manager_.getIOConfig(); }
     const WorkloadConfig& get_workload_config() const { return config_manager_.getWorkloadConfig(); }
+
+    double calculate_fare(double base, double tax_pct, double reservation, double discount_pct = 0.0);
+    FareBreakdown get_last_fare_breakdown() const;
+    FareBreakdown calculate_refund(double total_paid, double cancellation_pct);
 
 private:
     ConfigManager config_manager_;
@@ -56,6 +61,8 @@ private:
     void update_statistics();
 
     void cache_access(uint64_t paddr, uint64_t req_id, uint64_t& cycles);
+    void perform_fare_calculation(double base_fare, double tax_rate, double reservation);
+    void perform_precision_analysis();
 };
 
 } // namespace railcore
