@@ -134,7 +134,6 @@ public:
     void set_virtual_memory(VirtualMemory* vm) { virtual_memory_ = vm; }
 
     std::vector<WorkloadRequest> generate_workload();
-    std::vector<WorkloadRequest> generate_traffic_traffic(TrafficProfileConfig profile);
 
     bool process_request(const WorkloadRequest& request, SimulationResult& result);
     bool process_ticket_booking(WorkloadRequest& request, Config& cfg);
@@ -144,7 +143,6 @@ public:
     bool process_bulk_transfer(WorkloadRequest& request, Config& cfg);
 
     void run_all_workloads();
-    std::vector<IOComparison> run_workload_comparison();
     std::vector<SimulationResult::WorkloadComparison> compare_workloads(const std::vector<std::string>& experiment_names);
 
     SimulationResult::WorkloadMetrics get_metrics() const { return metrics_; }
@@ -199,8 +197,6 @@ private:
     uint64_t calculate_cache_latency();
     uint64_t calculate_io_cycles();
     uint64_t calculate_flight_simulation_cycles();
-
-    std::vector<IOComparison> run_workload_with_io();
 };
 
 } // namespace railcore

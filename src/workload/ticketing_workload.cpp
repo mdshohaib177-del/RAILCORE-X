@@ -84,6 +84,11 @@ void TicketingWorkloadEngine::reset_metrics() {
     page_access_history_.clear();
     completed_requests_.clear();
     while (!request_queue_.empty()) request_queue_.pop();
+
+    current_passenger_id_ = 1;
+    current_train_id_ = 1;
+    current_reservation_id_ = 1;
+    next_seat_number_ = 1;
 }
 
 uint64_t TicketingWorkloadEngine::translate_to_virtual_address(uint64_t logical_id, uint64_t page_offset) {
@@ -104,10 +109,6 @@ bool TicketingWorkloadEngine::exercise_cache_hierarchy(uint64_t physical_address
 
     bool hit = cache_hierarchy_->access(physical_address, cache_latency);
     metrics_.memory_accesses++;
-
-    if (cache_latency > 0) {
-        metrics_.memory_accesses++;
-    }
 
     if (is_write) {
         metrics_.write_accesses++;
@@ -170,6 +171,12 @@ TrafficProfileConfig TicketingWorkloadEngine::get_traffic_profile(TrafficProfile
             config.max_concurrent_requests = 50;
             config.request_timeout_cycles = 10000;
             break;
+        default:
+            config.arrival_rate_per_second = 10.0;
+            config.burst_factor = 1.0;
+            config.max_concurrent_requests = 5;
+            config.request_timeout_cycles = 100000;
+            break;
     }
     return config;
 }
@@ -196,8 +203,10 @@ bool TicketingWorkloadEngine::process_ticket_booking(WorkloadRequest& request, C
     metrics_.total_fare += fare.payable_amount;
 
     TrainSchedule* train = nullptr;
+    uint64_t train_idx = current_train_id_ % cfg.num_trains;
+    if (train_idx == 0) train_idx = cfg.num_trains;
     for (auto& t : trains_) {
-        if (t.train_id == (current_train_id_ % cfg.num_trains + 1)) {
+        if (t.train_id == train_idx) {
             train = &t;
             break;
         }
@@ -276,15 +285,50 @@ bool TicketingWorkloadEngine::process_reservation_database(WorkloadRequest& requ
 }
 
 bool TicketingWorkloadEngine::process_bulk_transfer(WorkloadRequest& request, Config& cfg) {
-    if (cache_hierarchy_ && virtual_memory_) {
+    if (!cache_hierarchy_ || !virtual_memory_) {
+        request.completed = true;
+        return true;
+    }
+
+    uint64_t data_size = 65536;
+    uint64_t device_latency = 100;
+
+    if (cfg.io_method == IOType::DMA) {
+        DMAController::Config dma_cfg;
+        dma_cfg.dma_setup_cycles = 10;
+        dma_cfg.bandwidth_bytes_per_cycle = 8;
+        dma_cfg.completion_interrupt_cycles = 15;
+
+        DMAController dma(dma_cfg);
+        auto metrics = dma.simulate_bulk_transfer(data_size, device_latency, data_size / 1024);
+
+        metrics_.dma_operations += 1;
+        metrics_.cpu_busy_cycles += metrics.cpu_busy_cycles;
+        metrics_.io_elapsed_cycles += metrics.total_elapsed_cycles;
+        metrics_.data_transferred += metrics.data_transferred;
+    } else if (cfg.io_method == IOType::INTERRUPT_DRIVEN) {
+        InterruptDrivenIO::Config int_cfg;
+        int_cfg.interrupt_latency_cycles = 4;
+        int_cfg.interrupt_handling_cycles = 10;
+        int_cfg.context_switch_cycles = 20;
+        int_cfg.transfer_cost_per_byte = 1;
+
+        InterruptDrivenIO int_io(int_cfg);
+        auto metrics = int_io.simulate_transfer(data_size, device_latency);
+
+        metrics_.interrupt_operations += 1;
+        metrics_.cpu_busy_cycles += metrics.cpu_busy_cycles;
+        metrics_.io_elapsed_cycles += metrics.total_elapsed_cycles;
+        metrics_.data_transferred += metrics.data_transferred;
+    } else {
         ProgrammedIO::Config pio_cfg;
         pio_cfg.polling_interval_cycles = 1;
         pio_cfg.polling_cost_cycles = 1;
         pio_cfg.transfer_cost_per_byte = 1;
-        pio_cfg.device_ready_latency = 100;
+        pio_cfg.device_ready_latency = device_latency;
 
         ProgrammedIO pio(pio_cfg);
-        auto metrics = pio.simulate_sequential_transfer(65536, 100);
+        auto metrics = pio.simulate_sequential_transfer(data_size, device_latency);
 
         metrics_.pio_operations += metrics.total_polling_ops;
         metrics_.cpu_busy_cycles += metrics.cpu_busy_cycles;
@@ -336,8 +380,8 @@ void TicketingWorkloadEngine::run_all_workloads() {
     requests_ = requests;
 
     for (auto& req : requests) {
-        auto start = std::chrono::high_resolution_clock::now();
         req.start_time = req.arrival_time;
+        uint64_t start_cycles = metrics_.total_simulated_cycles;
 
         bool success = false;
         switch (req.type) {
@@ -358,9 +402,8 @@ void TicketingWorkloadEngine::run_all_workloads() {
                 break;
         }
 
-        auto end = std::chrono::high_resolution_clock::now();
-        req.completion_time = req.start_time + 1000;
-        req.processing_time = 1000;
+        req.completion_time = metrics_.total_simulated_cycles;
+        req.processing_time = metrics_.total_simulated_cycles - start_cycles;
         req.queue_wait_time = config_.arrival_interval_ms;
 
         if (success) {
@@ -374,9 +417,9 @@ void TicketingWorkloadEngine::run_all_workloads() {
         metrics_.total_requests++;
     }
 
-    if (metrics_.total_requests > 0) {
-        metrics_.avg_response_time = static_cast<double>(metrics_.total_requests) / metrics_.total_simulated_cycles;
-        metrics_.cpu_utilization = (metrics_.cpu_busy_cycles > 0) ?
+    if (metrics_.total_requests > 0 && metrics_.total_simulated_cycles > 0) {
+        metrics_.avg_response_time = static_cast<double>(metrics_.total_simulated_cycles) / metrics_.total_requests;
+        metrics_.cpu_utilization = (metrics_.avg_response_time > 0) ?
             (static_cast<double>(metrics_.cpu_busy_cycles) / metrics_.total_simulated_cycles) * 100.0 : 0.0;
     }
 
@@ -398,49 +441,83 @@ void TicketingWorkloadEngine::run_all_workloads() {
         metrics_.page_faults = vm_stats.page_faults;
         metrics_.page_replacements = vm_stats.page_replacements;
     }
-
-    metrics_.total_simulated_cycles += metrics_.total_requests * 100;
-}
-
-std::vector<WorkloadRequest> TicketingWorkloadEngine::generate_traffic_traffic(TrafficProfileConfig profile) {
-    std::vector<WorkloadRequest> result;
-
-    for (uint64_t i = 0; i < profile.max_concurrent_requests * 10; ++i) {
-        WorkloadRequest req;
-        req.request_id = i + 1;
-        req.type = config_.workload_type;
-        req.arrival_time = static_cast<uint64_t>(i * 100 / profile.arrival_rate_per_second);
-        result.push_back(req);
-    }
-
-    return result;
 }
 
 bool TicketingWorkloadEngine::process_request(const WorkloadRequest& request, SimulationResult& result) {
-    return true;
-}
+    WorkloadRequest req = request;
+    bool success = false;
 
-std::vector<IOComparison> TicketingWorkloadEngine::run_workload_comparison() {
-    std::vector<IOComparison> comparisons;
+    switch (request.type) {
+        case WorkloadType::TICKET_BOOKING:
+            success = process_ticket_booking(req, config_);
+            break;
+        case WorkloadType::PASSENGER_RETRIEVAL:
+            success = process_passenger_retrieval(req, config_);
+            break;
+        case WorkloadType::PAYMENT_PROCESSING:
+            success = process_payment_processing(req, config_);
+            break;
+        case WorkloadType::RESERVATION_DATABASE:
+            success = process_reservation_database(req, config_);
+            break;
+        case WorkloadType::BULK_TRANSFER:
+            success = process_bulk_transfer(req, config_);
+            break;
+    }
 
-    IOComparator::Config comp_cfg;
-    comp_cfg.device_latency_cycles = 10;
+    result.workload_comparisons.clear();
+    SimulationResult::WorkloadComparison comp;
+    comp.experiment_name = "Processed Request";
+    comp.metrics = metrics_;
 
-    IOComparator comparator(comp_cfg);
+    if (success) {
+        comp.metrics.completed_requests++;
+        result.workload_comparisons.push_back(comp);
+        return true;
+    }
 
-    auto pio_metrics = comparator.compare_all(4096, 10);
-    comparisons.push_back(pio_metrics);
-
-    return comparisons;
+    comp.metrics.failed_requests++;
+    result.workload_comparisons.push_back(comp);
+    return false;
 }
 
 std::vector<SimulationResult::WorkloadComparison> TicketingWorkloadEngine::compare_workloads(const std::vector<std::string>& experiment_names) {
     std::vector<SimulationResult::WorkloadComparison> results;
 
-    for (const auto& name : experiment_names) {
+    std::vector<WorkloadType> workload_types = {
+        WorkloadType::TICKET_BOOKING,
+        WorkloadType::PASSENGER_RETRIEVAL,
+        WorkloadType::PAYMENT_PROCESSING,
+        WorkloadType::RESERVATION_DATABASE,
+        WorkloadType::BULK_TRANSFER
+    };
+
+    std::vector<TrafficProfile> profiles = {
+        TrafficProfile::NORMAL,
+        TrafficProfile::MODERATE,
+        TrafficProfile::PEAK_HOUR,
+        TrafficProfile::EXTREME_SURGE
+    };
+
+    for (size_t i = 0; i < experiment_names.size(); ++i) {
         SimulationResult::WorkloadComparison comp;
-        comp.experiment_name = name;
-        comp.metrics = metrics_;
+        comp.experiment_name = experiment_names[i];
+
+        TicketingWorkloadEngine::Config exp_cfg = config_;
+        if (i < workload_types.size()) {
+            exp_cfg.workload_type = workload_types[i];
+        }
+        if (i < profiles.size()) {
+            exp_cfg.traffic_profile = profiles[i];
+        }
+
+        TicketingWorkloadEngine engine(exp_cfg);
+        engine.set_cache_hierarchy(cache_hierarchy_);
+        engine.set_virtual_memory(virtual_memory_);
+        engine.reset_metrics();
+        engine.run_all_workloads();
+
+        comp.metrics = engine.get_metrics();
         results.push_back(comp);
     }
 
