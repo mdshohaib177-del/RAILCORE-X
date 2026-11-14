@@ -17,6 +17,7 @@
 #include "../io_interface/io_config.h"
 #include "../io_interface/io_module.h"
 #include "../workload/workload_config.h"
+#include "../workload/ticketing_workload.h"
 #include "../ieee754/ieee754.h"
 
 namespace railcore {
@@ -40,6 +41,18 @@ public:
     double calculate_fare(double base, double tax_pct, double reservation, double discount_pct = 0.0);
     FareBreakdown get_last_fare_breakdown() const;
     FareBreakdown calculate_refund(double total_paid, double cancellation_pct);
+    const SimulationResult& get_result() const { return result_; }
+
+    // Phase 6 Workload Simulation methods - Public for testing and integration
+    void perform_ticket_booking_workload();
+    void perform_passenger_retrieval_workload();
+    void perform_payment_processing_workload();
+    void perform_reservation_database_workload();
+    void perform_bulk_transfer_workload();
+    void perform_traffic_simulation();
+
+    // Comparison methods (Phase 6) - Public for testing
+    std::vector<SimulationResult::WorkloadComparison> perform_workload_comparison();
 
 private:
     ConfigManager config_manager_;
@@ -68,10 +81,12 @@ private:
     // I/O Simulation methods
     void perform_pio_simulation(uint64_t data_size, uint64_t device_latency);
     void perform_interrupt_simulation(uint64_t data_size, uint64_t device_latency,
-                                        uint64_t request_count = 1);
+                                      uint64_t request_count = 1);
     void perform_dma_simulation(uint64_t data_size, uint64_t device_latency,
-                                  uint64_t transfer_size_kb = 4096);
+                                uint64_t transfer_size_kb = 4096);
     void perform_io_comparison(uint64_t data_size, uint64_t device_latency);
+
+    TicketingWorkloadEngine workload_engine_;
 };
 
 } // namespace railcore

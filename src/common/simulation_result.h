@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "../workload/workload_config.h"
 #include "types.h"
 
 namespace railcore {
@@ -127,6 +128,52 @@ struct SimulationResult {
         double utilization = 0.0;
     };
     WorkloadStats workload;
+
+    struct WorkloadMetrics {
+        uint64_t total_requests = 0;
+        uint64_t completed_requests = 0;
+        uint64_t pending_requests = 0;
+        uint64_t failed_requests = 0;
+        double avg_response_time = 0.0;
+        double min_response_time = 0.0;
+        double max_response_time = 0.0;
+        double avg_queue_wait_time = 0.0;
+
+        uint64_t memory_accesses = 0;
+        uint64_t read_accesses = 0;
+        uint64_t write_accesses = 0;
+        uint64_t cache_hits = 0;
+        uint64_t cache_misses = 0;
+        double l1_hit_ratio = 0.0;
+        double l2_hit_ratio = 0.0;
+        double l3_hit_ratio = 0.0;
+
+        uint64_t tlb_hits = 0;
+        uint64_t tlb_misses = 0;
+        double tlb_hit_ratio = 0.0;
+        uint64_t page_faults = 0;
+        uint64_t page_replacements = 0;
+
+        uint64_t pio_operations = 0;
+        uint64_t interrupt_operations = 0;
+        uint64_t dma_operations = 0;
+        uint64_t cpu_busy_cycles = 0;
+        uint64_t io_elapsed_cycles = 0;
+
+        uint64_t total_simulated_cycles = 0;
+        double cpu_utilization = 0.0;
+        double amat = 0.0;
+        double total_fare = 0.0;
+        uint64_t data_transferred = 0;
+    };
+
+    struct WorkloadComparison {
+        std::string experiment_name;
+        WorkloadConfig config;
+        WorkloadMetrics metrics;
+    };
+
+    std::vector<WorkloadComparison> workload_comparisons;
 
     std::vector<SimulationEvent> events;
 };

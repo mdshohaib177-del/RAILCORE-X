@@ -25,6 +25,7 @@ add_library(railcore_core STATIC
     src/core/logger.cpp
     src/cache/cache_hierarchy.cpp
     src/memory/virtual_memory.cpp
+    src/workload/ticketing_workload.cpp
 )
 
 target_include_directories(railcore_core PUBLIC
@@ -77,6 +78,7 @@ set(IO_HEADERS
 # Workload module interface
 set(WORKLOAD_HEADERS
     src/workload/workload_config.h
+    src/workload/ticketing_workload.h
     src/workload/generator.h
 )
 
@@ -129,6 +131,10 @@ if(BUILD_TESTS)
     add_executable(test_io tests/cpp/test_io.cpp)
     target_link_libraries(test_io PRIVATE railcore_core)
 
+    # Phase 6 Ticketing Workload tests
+    add_executable(test_ticketing_workload tests/cpp/test_ticketing_workload.cpp)
+    target_link_libraries(test_ticketing_workload PRIVATE railcore_core)
+
     add_test(NAME ArchitectureTests COMMAND test_architecture)
     add_test(NAME AlgorithmTests COMMAND test_algorithms)
     add_test(NAME IntegrationTests COMMAND test_integration)
@@ -136,6 +142,7 @@ if(BUILD_TESTS)
     add_test(NAME VirtualMemoryTests COMMAND test_virtual_memory)
     add_test(NAME IEEE754Tests COMMAND test_ieee754)
     add_test(NAME IOTests COMMAND test_io)
+    add_test(NAME TicketingWorkloadTests COMMAND test_ticketing_workload)
 endif()
 
 # ============================================================================

@@ -7,7 +7,7 @@
 
 namespace railcore {
 
-SimulationEngine::SimulationEngine() : logger_("SimulationEngine") {}
+SimulationEngine::SimulationEngine() : logger_("SimulationEngine"), virtual_memory_(nullptr), cache_hierarchy_(nullptr), workload_engine_(TicketingWorkloadEngine::Config{}) {}
 
 SimulationEngine::~SimulationEngine() = default;
 
@@ -404,6 +404,255 @@ void SimulationEngine::perform_io_comparison(uint64_t data_size, uint64_t device
     result_.io_comparison.pio_vs_dma_speedup = comparison.pio_vs_dma_speedup;
     result_.io_comparison.interrupt_vs_dma_speedup = comparison.interrupt_vs_dma_speedup;
     result_.io_comparison.best_method = comparison.best_method_name;
+}
+
+void SimulationEngine::perform_ticket_booking_workload() {
+    TicketingWorkloadEngine::Config cfg;
+    cfg.num_passengers = 1000;
+    cfg.num_trains = 100;
+    cfg.num_reservations = 10000;
+    cfg.request_count = 1000;
+    cfg.workload_type = WorkloadType::TICKET_BOOKING;
+    cfg.access_pattern = AccessPattern::SEQUENTIAL;
+    cfg.seed = 42;
+    cfg.traffic_profile = TrafficProfile::NORMAL;
+    cfg.io_method = IOType::INTERRUPT_DRIVEN;
+    cfg.arrival_interval_ms = 10;
+
+    workload_engine_ = TicketingWorkloadEngine(cfg);
+    workload_engine_.set_cache_hierarchy(cache_hierarchy_.get());
+    workload_engine_.set_virtual_memory(virtual_memory_.get());
+
+    workload_engine_.run_all_workloads();
+
+    auto metrics = workload_engine_.get_metrics();
+    result_.workload_comparisons.clear();
+
+    SimulationResult::WorkloadComparison comparison;
+    comparison.experiment_name = "Ticket Booking";
+    comparison.config = config_manager_.getWorkloadConfig();
+
+    comparison.metrics.total_requests = metrics.total_requests;
+    comparison.metrics.completed_requests = metrics.completed_requests;
+    comparison.metrics.failed_requests = metrics.failed_requests;
+    comparison.metrics.avg_response_time = metrics.avg_response_time;
+    comparison.metrics.memory_accesses = metrics.memory_accesses;
+    comparison.metrics.read_accesses = metrics.read_accesses;
+    comparison.metrics.write_accesses = metrics.write_accesses;
+    comparison.metrics.cache_hits = metrics.cache_hits;
+    comparison.metrics.cache_misses = metrics.cache_misses;
+    comparison.metrics.l1_hit_ratio = metrics.l1_hit_ratio;
+    comparison.metrics.l2_hit_ratio = metrics.l2_hit_ratio;
+    comparison.metrics.l3_hit_ratio = metrics.l3_hit_ratio;
+    comparison.metrics.tlb_hits = metrics.tlb_hits;
+    comparison.metrics.tlb_misses = metrics.tlb_misses;
+    comparison.metrics.tlb_hit_ratio = metrics.tlb_hit_ratio;
+    comparison.metrics.page_faults = metrics.page_faults;
+    comparison.metrics.page_replacements = metrics.page_replacements;
+    comparison.metrics.pio_operations = metrics.pio_operations;
+    comparison.metrics.interrupt_operations = metrics.interrupt_operations;
+    comparison.metrics.dma_operations = metrics.dma_operations;
+    comparison.metrics.cpu_busy_cycles = metrics.cpu_busy_cycles;
+    comparison.metrics.io_elapsed_cycles = metrics.io_elapsed_cycles;
+    comparison.metrics.total_simulated_cycles = metrics.total_simulated_cycles;
+    comparison.metrics.cpu_utilization = metrics.cpu_utilization;
+    comparison.metrics.amat = metrics.amat;
+    comparison.metrics.total_fare = metrics.total_fare;
+
+    result_.workload_comparisons.push_back(comparison);
+
+    result_.workload.request_count = metrics.total_requests;
+    result_.workload.sequential_accesses = metrics.completed_requests;
+}
+
+void SimulationEngine::perform_passenger_retrieval_workload() {
+    TicketingWorkloadEngine::Config cfg;
+    cfg.num_passengers = 10000;
+    cfg.num_trains = 50;
+    cfg.num_reservations = 50000;
+    cfg.request_count = 5000;
+    cfg.workload_type = WorkloadType::PASSENGER_RETRIEVAL;
+    cfg.access_pattern = AccessPattern::HOTSPOT;
+    cfg.read_write_ratio = 0.95;
+    cfg.seed = 123;
+    cfg.traffic_profile = TrafficProfile::NORMAL;
+
+    TicketingWorkloadEngine engine(cfg);
+    engine.set_cache_hierarchy(cache_hierarchy_.get());
+    engine.set_virtual_memory(virtual_memory_.get());
+
+    engine.run_all_workloads();
+
+    auto metrics = engine.get_metrics();
+
+    SimulationResult::WorkloadComparison comparison;
+    comparison.experiment_name = "Passenger Retrieval";
+    comparison.config = config_manager_.getWorkloadConfig();
+    comparison.metrics = metrics;
+
+    result_.workload_comparisons.push_back(comparison);
+}
+
+void SimulationEngine::perform_payment_processing_workload() {
+    TicketingWorkloadEngine::Config cfg;
+    cfg.num_passengers = 5000;
+    cfg.num_trains = 200;
+    cfg.num_reservations = 5000;
+    cfg.request_count = 2000;
+    cfg.workload_type = WorkloadType::PAYMENT_PROCESSING;
+    cfg.access_pattern = AccessPattern::RANDOM;
+    cfg.seed = 456;
+    cfg.traffic_profile = TrafficProfile::MODERATE;
+
+    TicketingWorkloadEngine engine(cfg);
+    engine.set_cache_hierarchy(cache_hierarchy_.get());
+    engine.set_virtual_memory(virtual_memory_.get());
+
+    engine.run_all_workloads();
+
+    auto metrics = engine.get_metrics();
+
+    SimulationResult::WorkloadComparison comparison;
+    comparison.experiment_name = "Payment Processing";
+    comparison.config = config_manager_.getWorkloadConfig();
+    comparison.metrics = metrics;
+
+    result_.workload_comparisons.push_back(comparison);
+}
+
+void SimulationEngine::perform_reservation_database_workload() {
+    TicketingWorkloadEngine::Config cfg;
+    cfg.num_passengers = 1000;
+    cfg.num_trains = 50;
+    cfg.num_reservations = 50000;
+    cfg.request_count = 5000;
+    cfg.workload_type = WorkloadType::RESERVATION_DATABASE;
+    cfg.access_pattern = AccessPattern::SEQUENTIAL;
+    cfg.read_write_ratio = 0.3;
+    cfg.seed = 789;
+    cfg.traffic_profile = TrafficProfile::MODERATE;
+
+    TicketingWorkloadEngine engine(cfg);
+    engine.set_cache_hierarchy(cache_hierarchy_.get());
+    engine.set_virtual_memory(virtual_memory_.get());
+
+    engine.run_all_workloads();
+
+    auto metrics = engine.get_metrics();
+
+    SimulationResult::WorkloadComparison comparison;
+    comparison.experiment_name = "Reservation Database";
+    comparison.config = config_manager_.getWorkloadConfig();
+    comparison.metrics = metrics;
+
+    result_.workload_comparisons.push_back(comparison);
+}
+
+void SimulationEngine::perform_bulk_transfer_workload() {
+    TicketingWorkloadEngine::Config cfg;
+    cfg.num_passengers = 100;
+    cfg.num_trains = 10;
+    cfg.num_reservations = 1000;
+    cfg.request_count = 10;
+    cfg.workload_type = WorkloadType::BULK_TRANSFER;
+    cfg.access_pattern = AccessPattern::SEQUENTIAL;
+    cfg.seed = 321;
+    cfg.traffic_profile = TrafficProfile::NORMAL;
+    cfg.io_method = IOType::DMA;
+
+    TicketingWorkloadEngine engine(cfg);
+    engine.set_cache_hierarchy(cache_hierarchy_.get());
+    engine.set_virtual_memory(virtual_memory_.get());
+
+    engine.run_all_workloads();
+
+    auto metrics = engine.get_metrics();
+
+    SimulationResult::WorkloadComparison comparison;
+    comparison.experiment_name = "Bulk Transfer";
+    comparison.config = config_manager_.getWorkloadConfig();
+    comparison.metrics = metrics;
+
+    result_.workload_comparisons.push_back(comparison);
+}
+
+void SimulationEngine::perform_traffic_simulation() {
+    TicketingWorkloadEngine::Config cfg;
+    cfg.num_passengers = 5000;
+    cfg.num_trains = 100;
+    cfg.num_reservations = 20000;
+    cfg.request_count = 10000;
+    cfg.workload_type = WorkloadType::TICKET_BOOKING;
+    cfg.access_pattern = AccessPattern::HOTSPOT;
+    cfg.seed = 999;
+    cfg.traffic_profile = TrafficProfile::PEAK_HOUR;
+    cfg.concurrent_requests = 50;
+
+    TicketingWorkloadEngine engine(cfg);
+    engine.set_cache_hierarchy(cache_hierarchy_.get());
+    engine.set_virtual_memory(virtual_memory_.get());
+
+    engine.run_all_workloads();
+
+    auto metrics = engine.get_metrics();
+
+    SimulationResult::WorkloadComparison comparison;
+    comparison.experiment_name = "Peak-Hour Traffic";
+    comparison.config = config_manager_.getWorkloadConfig();
+    comparison.metrics = metrics;
+
+    result_.workload_comparisons.push_back(comparison);
+}
+
+std::vector<SimulationResult::WorkloadComparison> SimulationEngine::perform_workload_comparison() {
+    std::vector<SimulationResult::WorkloadComparison> results;
+
+    std::vector<WorkloadType> workload_types = {
+        WorkloadType::TICKET_BOOKING,
+        WorkloadType::PASSENGER_RETRIEVAL,
+        WorkloadType::PAYMENT_PROCESSING,
+        WorkloadType::RESERVATION_DATABASE,
+        WorkloadType::BULK_TRANSFER
+    };
+
+    std::vector<TrafficProfile> profiles = {
+        TrafficProfile::NORMAL,
+        TrafficProfile::MODERATE,
+        TrafficProfile::PEAK_HOUR,
+        TrafficProfile::EXTREME_SURGE
+    };
+
+    for (const auto& profile : profiles) {
+        TicketingWorkloadEngine::Config cfg;
+        cfg.num_passengers = 5000;
+        cfg.num_trains = 100;
+        cfg.num_reservations = 10000;
+        cfg.request_count = 5000;
+        cfg.workload_type = WorkloadType::TICKET_BOOKING;
+        cfg.access_pattern = AccessPattern::HOTSPOT;
+        cfg.seed = 42;
+        cfg.traffic_profile = profile;
+
+        TicketingWorkloadEngine engine(cfg);
+        engine.set_cache_hierarchy(cache_hierarchy_.get());
+        engine.set_virtual_memory(virtual_memory_.get());
+        engine.reset_metrics();
+        engine.run_all_workloads();
+
+        auto metrics = engine.get_metrics();
+
+        SimulationResult::WorkloadComparison comparison;
+        comparison.experiment_name = std::string("Traffic Profile: ") +
+            (profile == TrafficProfile::NORMAL ? "Normal" :
+             profile == TrafficProfile::MODERATE ? "Moderate" :
+             profile == TrafficProfile::PEAK_HOUR ? "Peak-Hour" : "Extreme Surge");
+        comparison.config = config_manager_.getWorkloadConfig();
+        comparison.metrics = metrics;
+
+        results.push_back(comparison);
+    }
+
+    return results;
 }
 
 } // namespace railcore
