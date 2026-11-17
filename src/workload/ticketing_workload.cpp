@@ -40,6 +40,7 @@ void TicketingWorkloadEngine::generate_train_data() {
         schedule.to_station = ((i + 50) * 7) % 200;
         schedule.total_seats = 100 + (rng_() % 500);
         schedule.available_seats = schedule.total_seats;
+        schedule.next_seat_number = 1;
         schedule.departure_time = 1000000 + (i * 1000);
         schedule.arrival_time = schedule.departure_time + (i * 10 + rng_() % 300);
         trains_.push_back(schedule);
@@ -89,6 +90,11 @@ void TicketingWorkloadEngine::reset_metrics() {
     current_train_id_ = 1;
     current_reservation_id_ = 1;
     next_seat_number_ = 1;
+
+    for (auto& train : trains_) {
+        train.available_seats = train.total_seats;
+        train.next_seat_number = 1;
+    }
 }
 
 uint64_t TicketingWorkloadEngine::translate_to_virtual_address(uint64_t logical_id, uint64_t page_offset) {
@@ -193,14 +199,16 @@ bool TicketingWorkloadEngine::process_ticket_booking(WorkloadRequest& request, C
 
     uint64_t cache_latency = 0;
     bool cache_hit = exercise_cache_hierarchy(request.physical_address, false, cache_latency);
+    (void)cache_hit;
     metrics_.total_simulated_cycles += cache_latency;
 
-    double base_fare = 150.0;
-    double tax_rate = 0.18;
-    double reservation_charge = 25.0;
+    double base_fare = cfg.fare_base;
+    double tax_rate = cfg.tax_rate;
+    double reservation_charge = cfg.reservation_charge;
 
     FareBreakdown fare = calculate_booking_fare(base_fare, tax_rate, reservation_charge);
     metrics_.total_fare += fare.payable_amount;
+    (void)fare;
 
     TrainSchedule* train = nullptr;
     uint64_t train_idx = current_train_id_ % cfg.num_trains;
@@ -213,8 +221,11 @@ bool TicketingWorkloadEngine::process_ticket_booking(WorkloadRequest& request, C
     }
 
     if (train && train->available_seats > 0) {
+        uint64_t seat_num = train->next_seat_number++;
         train->available_seats--;
         request.completed = true;
+        request.assigned_train_id = train->train_id;
+        request.assigned_seat_number = seat_num;
         current_passenger_id_++;
         return true;
     }
@@ -222,7 +233,7 @@ bool TicketingWorkloadEngine::process_ticket_booking(WorkloadRequest& request, C
     return false;
 }
 
-bool TicketingWorkloadEngine::process_passenger_retrieval(WorkloadRequest& request, Config& cfg) {
+bool TicketingWorkloadEngine::process_passenger_retrieval(WorkloadRequest& request, Config& /*cfg*/) {
     uint64_t logical_id = rng_() % config_.num_passengers;
     uint64_t page_offset = logical_id * sizeof(PassengerRecord);
 
@@ -247,6 +258,7 @@ bool TicketingWorkloadEngine::process_payment_processing(WorkloadRequest& reques
     double reservation_charge = 25.0;
 
     FareBreakdown fare = calculate_booking_fare(base_fare, tax_rate, reservation_charge, discount);
+    metrics_.total_fare += fare.payable_amount;
 
     uint64_t logical_id = request.request_id % (cfg.num_passengers + cfg.num_reservations);
     uint64_t page_offset = logical_id * sizeof(PaymentRecord);
@@ -379,6 +391,14 @@ void TicketingWorkloadEngine::run_all_workloads() {
     auto requests = generate_workload();
     requests_ = requests;
 
+    uint64_t completed_response_time_sum = 0;
+    uint64_t completed_queue_wait_sum = 0;
+    double min_rt = 0;
+    double max_rt = 0;
+    double min_qwt = 0;
+    double max_qwt = 0;
+    bool first_completed = true;
+
     for (auto& req : requests) {
         req.start_time = req.arrival_time;
         uint64_t start_cycles = metrics_.total_simulated_cycles;
@@ -409,6 +429,27 @@ void TicketingWorkloadEngine::run_all_workloads() {
         if (success) {
             req.completed = true;
             metrics_.completed_requests++;
+
+            uint64_t response_time = req.completion_time - req.arrival_time;
+            uint64_t queue_wait_time = req.start_time - req.arrival_time;
+
+            if (response_time > 0 || first_completed) {
+                if (first_completed) {
+                    min_rt = static_cast<double>(response_time);
+                    max_rt = static_cast<double>(response_time);
+                    min_qwt = static_cast<double>(queue_wait_time);
+                    max_qwt = static_cast<double>(queue_wait_time);
+                    first_completed = false;
+                } else {
+                    if (static_cast<double>(response_time) < min_rt) min_rt = static_cast<double>(response_time);
+                    if (static_cast<double>(response_time) > max_rt) max_rt = static_cast<double>(response_time);
+                    if (static_cast<double>(queue_wait_time) < min_qwt) min_qwt = static_cast<double>(queue_wait_time);
+                    if (static_cast<double>(queue_wait_time) > max_qwt) max_qwt = static_cast<double>(queue_wait_time);
+                }
+            }
+
+            completed_response_time_sum += response_time;
+            completed_queue_wait_sum += queue_wait_time;
         } else {
             req.failed = true;
             metrics_.failed_requests++;
@@ -417,10 +458,20 @@ void TicketingWorkloadEngine::run_all_workloads() {
         metrics_.total_requests++;
     }
 
-    if (metrics_.total_requests > 0 && metrics_.total_simulated_cycles > 0) {
-        metrics_.avg_response_time = static_cast<double>(metrics_.total_simulated_cycles) / metrics_.total_requests;
-        metrics_.cpu_utilization = (metrics_.avg_response_time > 0) ?
-            (static_cast<double>(metrics_.cpu_busy_cycles) / metrics_.total_simulated_cycles) * 100.0 : 0.0;
+    if (metrics_.completed_requests > 0) {
+        metrics_.total_response_time = static_cast<double>(completed_response_time_sum);
+        metrics_.total_queue_wait_time = static_cast<double>(completed_queue_wait_sum);
+        metrics_.avg_response_time = static_cast<double>(completed_response_time_sum) / metrics_.completed_requests;
+        metrics_.avg_queue_wait_time = static_cast<double>(completed_queue_wait_sum) / metrics_.completed_requests;
+        metrics_.min_response_time = min_rt;
+        metrics_.max_response_time = max_rt;
+    } else {
+        metrics_.avg_response_time = 0.0;
+        metrics_.min_response_time = 0.0;
+        metrics_.max_response_time = 0.0;
+        metrics_.avg_queue_wait_time = 0.0;
+        metrics_.total_response_time = 0.0;
+        metrics_.total_queue_wait_time = 0.0;
     }
 
     if (cache_hierarchy_) {

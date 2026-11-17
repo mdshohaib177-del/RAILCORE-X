@@ -63,6 +63,7 @@ struct TrainSchedule {
     uint16_t to_station;
     uint32_t available_seats;
     uint32_t total_seats;
+    uint64_t next_seat_number;
 };
 
 struct ReservationRecord {
@@ -101,6 +102,8 @@ struct WorkloadRequest {
     bool failed;
     uint64_t virtual_address;
     uint64_t physical_address;
+    uint64_t assigned_train_id;
+    uint64_t assigned_seat_number;
 };
 
 struct TrafficProfileConfig {
@@ -126,6 +129,17 @@ public:
         uint64_t arrival_interval_ms = 10;
         uint64_t concurrent_requests = 1;
         IOType io_method = IOType::PROGRAMMED;
+        double fare_base = 150.0;
+        double tax_rate = 0.18;
+        double reservation_charge = 25.0;
+
+        bool validate() const {
+            return fare_base >= 0.0 && fare_base <= 10000.0 &&
+                   tax_rate >= 0.0 && tax_rate <= 1.0 &&
+                   reservation_charge >= 0.0 && reservation_charge <= 1000.0 &&
+                   num_passengers > 0 && num_trains > 0 &&
+                   request_count > 0;
+        }
     };
 
     TicketingWorkloadEngine(const Config& cfg);

@@ -138,6 +138,8 @@ struct SimulationResult {
         double min_response_time = 0.0;
         double max_response_time = 0.0;
         double avg_queue_wait_time = 0.0;
+        double total_response_time = 0.0;
+        double total_queue_wait_time = 0.0;
 
         uint64_t memory_accesses = 0;
         uint64_t read_accesses = 0;

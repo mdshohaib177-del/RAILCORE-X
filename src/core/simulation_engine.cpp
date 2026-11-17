@@ -17,10 +17,32 @@ bool SimulationEngine::initialize(const std::string& config_json) {
         return false;
     }
 
-    rng_.seed(config_manager_.getWorkloadConfig().seed);
+    auto& work_cfg = config_manager_.getWorkloadConfig();
+
+    if (work_cfg.fare_base < 0.0 || work_cfg.fare_base > 10000.0) {
+        logger_.error("Invalid fare_base: must be >= 0.0 and <= 10000.0");
+        return false;
+    }
+
+    if (work_cfg.tax_rate < 0.0 || work_cfg.tax_rate > 1.0) {
+        logger_.error("Invalid tax_rate: must be >= 0.0 and <= 1.0");
+        return false;
+    }
+
+    if (work_cfg.reservation_charge < 0.0 || work_cfg.reservation_charge > 1000.0) {
+        logger_.error("Invalid reservation_charge: must be >= 0.0 and <= 1000.0");
+        return false;
+    }
+
+    if (!work_cfg.is_valid()) {
+        logger_.error("Invalid workload configuration");
+        return false;
+    }
+
+    rng_.seed(work_cfg.seed);
     reset();
 
-    logger_.info("Configuration loaded: " + std::to_string(config_manager_.getWorkloadConfig().request_count) + " requests");
+    logger_.info("Configuration loaded: " + std::to_string(work_cfg.request_count) + " requests");
     return true;
 }
 
@@ -418,6 +440,9 @@ void SimulationEngine::perform_ticket_booking_workload() {
     cfg.traffic_profile = TrafficProfile::NORMAL;
     cfg.io_method = IOType::INTERRUPT_DRIVEN;
     cfg.arrival_interval_ms = 10;
+    cfg.fare_base = config_manager_.getFareBase();
+    cfg.tax_rate = config_manager_.getTaxRate();
+    cfg.reservation_charge = config_manager_.getReservationCharge();
 
     workload_engine_ = TicketingWorkloadEngine(cfg);
     workload_engine_.set_cache_hierarchy(cache_hierarchy_.get());

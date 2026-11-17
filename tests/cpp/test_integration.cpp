@@ -64,7 +64,7 @@ TEST(engine_initialization) {
             "page_size": 4096, "tlb_size": 64
         },
         "workload": {
-            "request_count": 50, "pattern": "sequential", "seed": 42
+            "request_count": 100, "pattern": "sequential", "seed": 42
         }
     })";
 

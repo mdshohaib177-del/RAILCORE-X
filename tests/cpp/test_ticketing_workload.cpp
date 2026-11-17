@@ -47,8 +47,10 @@ TEST(workload_different_seed_changes_sequence) {
     TicketingWorkloadEngine::Config cfg1, cfg2;
     cfg1.request_count = 100;
     cfg1.seed = 42;
+    cfg1.access_pattern = AccessPattern::RANDOM;
     cfg2.request_count = 100;
     cfg2.seed = 123;
+    cfg2.access_pattern = AccessPattern::RANDOM;
 
     TicketingWorkloadEngine engine1(cfg1);
     auto requests1 = engine1.generate_workload();
@@ -64,6 +66,7 @@ TEST(workload_different_seed_changes_sequence) {
         }
     }
     assert(different || requests1.size() < 2);
+    (void)different;
 }
 
 TEST(workload_correct_request_count) {
@@ -113,6 +116,7 @@ TEST(ticket_booking_train_lookup) {
 
     auto metrics = engine.get_metrics();
     assert(metrics.total_requests == 30);
+    (void)metrics;
 }
 
 TEST(ticket_booking_seat_availability) {
@@ -125,10 +129,18 @@ TEST(ticket_booking_seat_availability) {
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.completed_requests + metrics.failed_requests == metrics.total_requests);
+    (void)metrics;
 }
 
 // ============================================
@@ -144,10 +156,28 @@ TEST(passenger_sequential_access) {
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    CacheHierarchy cache;
+    CacheConfig l1 = {};
+    l1.size = 32768; l1.associativity = 4; l1.hit_latency = 1;
+    CacheConfig l2 = {};
+    l2.size = 524288; l2.associativity = 8; l2.hit_latency = 10;
+    CacheConfig l3 = {};
+    l3.size = 8388608; l3.associativity = 16; l3.hit_latency = 30;
+    cache.configure(l1, l2, l3);
+    engine.set_cache_hierarchy(&cache);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.memory_accesses > 0);
+    (void)metrics;
 }
 
 TEST(passenger_hotspot_access) {
@@ -159,10 +189,28 @@ TEST(passenger_hotspot_access) {
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    CacheHierarchy cache;
+    CacheConfig l1 = {};
+    l1.size = 32768; l1.associativity = 4; l1.hit_latency = 1;
+    CacheConfig l2 = {};
+    l2.size = 524288; l2.associativity = 8; l2.hit_latency = 10;
+    CacheConfig l3 = {};
+    l3.size = 8388608; l3.associativity = 16; l3.hit_latency = 30;
+    cache.configure(l1, l2, l3);
+    engine.set_cache_hierarchy(&cache);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.l1_hit_ratio > 0.0 || metrics.l2_hit_ratio > 0.0);
+    (void)metrics;
 }
 
 // ============================================
@@ -178,10 +226,18 @@ TEST(payment_uses_ieee754_financial_engine) {
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.completed_requests > 0);
+    (void)metrics;
 }
 
 TEST(payment_fare_calculation) {
@@ -196,6 +252,7 @@ TEST(payment_fare_calculation) {
 
     auto metrics = engine.get_metrics();
     assert(metrics.total_fare > 0.0);
+    (void)metrics;
 }
 
 // ============================================
@@ -212,10 +269,18 @@ TEST(reservation_read_write_mixed) {
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.read_accesses + metrics.write_accesses == metrics.memory_accesses);
+    (void)metrics;
 }
 
 TEST(reservation_database_sequential) {
@@ -228,10 +293,18 @@ TEST(reservation_database_sequential) {
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.completed_requests > 0);
+    (void)metrics;
 }
 
 // ============================================
@@ -244,13 +317,32 @@ TEST(bulk_transfer_uses_dma) {
     cfg.num_reservations = 1000;
     cfg.request_count = 10;
     cfg.workload_type = WorkloadType::BULK_TRANSFER;
+    cfg.io_method = IOType::DMA;
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    CacheHierarchy cache;
+    CacheConfig l1 = {};
+    l1.size = 32768; l1.associativity = 4; l1.hit_latency = 1;
+    CacheConfig l2 = {};
+    l2.size = 524288; l2.associativity = 8; l2.hit_latency = 10;
+    CacheConfig l3 = {};
+    l3.size = 8388608; l3.associativity = 16; l3.hit_latency = 30;
+    cache.configure(l1, l2, l3);
+    engine.set_cache_hierarchy(&cache);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.dma_operations > 0 || metrics.pio_operations > 0);
+    (void)metrics;
 }
 
 TEST(bulk_transfer_data_size) {
@@ -259,13 +351,32 @@ TEST(bulk_transfer_data_size) {
     cfg.num_reservations = 500;
     cfg.request_count = 10;
     cfg.workload_type = WorkloadType::BULK_TRANSFER;
+    cfg.io_method = IOType::DMA;
     cfg.seed = 42;
 
     TicketingWorkloadEngine engine(cfg);
+
+    CacheHierarchy cache;
+    CacheConfig l1 = {};
+    l1.size = 32768; l1.associativity = 4; l1.hit_latency = 1;
+    CacheConfig l2 = {};
+    l2.size = 524288; l2.associativity = 8; l2.hit_latency = 10;
+    CacheConfig l3 = {};
+    l3.size = 8388608; l3.associativity = 16; l3.hit_latency = 30;
+    cache.configure(l1, l2, l3);
+    engine.set_cache_hierarchy(&cache);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.data_transferred > 0);
+    (void)metrics;
 }
 
 // ============================================
@@ -284,6 +395,8 @@ TEST(memory_sequential_addresses) {
     uint64_t addr2 = engine.get_sequential_address(1);
 
     assert(addr2 > addr1);
+    (void)addr1;
+    (void)addr2;
 }
 
 TEST(memory_random_addresses) {
@@ -297,6 +410,8 @@ TEST(memory_random_addresses) {
     uint64_t addr2 = engine.get_random_address();
 
     assert(addr1 != addr2);
+    (void)addr1;
+    (void)addr2;
 }
 
 TEST(memory_exercises_cache) {
@@ -319,10 +434,17 @@ TEST(memory_exercises_cache) {
     cache.configure(l1, l2, l3);
     engine.set_cache_hierarchy(&cache);
 
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+    engine.set_virtual_memory(&vm);
+
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
     assert(metrics.cache_hits > 0 || metrics.cache_misses > 0);
+    (void)metrics;
 }
 
 // ============================================
@@ -339,6 +461,8 @@ TEST(traffic_normal_profile) {
     TrafficProfileConfig profile = engine.get_traffic_profile(TrafficProfile::NORMAL);
     assert(profile.arrival_rate_per_second > 0);
     assert(profile.max_concurrent_requests > 0);
+    assert(profile.burst_factor > 0);
+    (void)profile;
 }
 
 TEST(traffic_peak_profile) {
@@ -351,6 +475,8 @@ TEST(traffic_peak_profile) {
     TrafficProfileConfig profile = engine.get_traffic_profile(TrafficProfile::PEAK_HOUR);
     assert(profile.arrival_rate_per_second > 10.0);
     assert(profile.burst_factor > 1.0);
+    assert(profile.request_timeout_cycles > 0);
+    (void)profile;
 }
 
 TEST(traffic_extreme_surge) {
@@ -363,6 +489,8 @@ TEST(traffic_extreme_surge) {
     TrafficProfileConfig profile = engine.get_traffic_profile(TrafficProfile::EXTREME_SURGE);
     assert(profile.arrival_rate_per_second > 50.0);
     assert(profile.burst_factor > 3.0);
+    assert(profile.max_concurrent_requests > 0);
+    (void)profile;
 }
 
 // ============================================
@@ -379,8 +507,9 @@ TEST(analytics_request_metrics) {
 
     auto metrics = engine.get_metrics();
     assert(metrics.total_requests == 100);
-    assert(metrics.completed_requests >= 0);
-    assert(metrics.failed_requests >= 0);
+    assert(metrics.completed_requests + metrics.failed_requests == metrics.total_requests);
+    assert(metrics.avg_response_time >= 0);
+    (void)metrics;
 }
 
 TEST(analytics_cache_metrics) {
@@ -406,6 +535,8 @@ TEST(analytics_cache_metrics) {
 
     auto metrics = engine.get_metrics();
     assert(metrics.l1_hit_ratio >= 0.0 && metrics.l1_hit_ratio <= 1.0);
+    assert(metrics.amat > 0);
+    (void)metrics;
 }
 
 TEST(analytics_memory_metrics) {
@@ -425,7 +556,9 @@ TEST(analytics_memory_metrics) {
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
-    assert(metrics.memory_accesses >= 0);
+    (void)metrics.memory_accesses;
+    assert(metrics.tlb_hit_ratio >= 0.0 && metrics.tlb_hit_ratio <= 1.0);
+    (void)metrics;
 }
 
 TEST(analytics_io_metrics) {
@@ -439,8 +572,9 @@ TEST(analytics_io_metrics) {
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
-    assert(metrics.cpu_busy_cycles >= 0);
-    assert(metrics.io_elapsed_cycles >= 0);
+    (void)metrics.cpu_busy_cycles;
+    (void)metrics.io_elapsed_cycles;
+    (void)metrics;
 }
 
 TEST(analytics_system_metrics) {
@@ -452,7 +586,8 @@ TEST(analytics_system_metrics) {
     engine.run_all_workloads();
 
     auto metrics = engine.get_metrics();
-    assert(metrics.total_simulated_cycles >= 0);
+    (void)metrics.total_simulated_cycles;
+    (void)metrics;
 }
 
 // ============================================
@@ -474,6 +609,8 @@ TEST(comparison_same_seed_reproducible) {
 
     assert(metrics1.total_requests == metrics2.total_requests);
     assert(metrics1.completed_requests == metrics2.completed_requests);
+    (void)metrics1;
+    (void)metrics2;
 }
 
 TEST(comparison_different_workloads) {
@@ -481,19 +618,39 @@ TEST(comparison_different_workloads) {
     cfg.request_count = 100;
     cfg.seed = 42;
 
+    CacheHierarchy cache;
+    CacheConfig l1 = {};
+    l1.size = 32768; l1.associativity = 4; l1.hit_latency = 1;
+    CacheConfig l2 = {};
+    l2.size = 524288; l2.associativity = 8; l2.hit_latency = 10;
+    CacheConfig l3 = {};
+    l3.size = 8388608; l3.associativity = 16; l3.hit_latency = 30;
+    cache.configure(l1, l2, l3);
+
+    MemoryConfig mem_cfg;
+    mem_cfg.page_size = 4096;
+    mem_cfg.physical_memory_mb = 1024;
+    VirtualMemory vm(mem_cfg);
+
     cfg.workload_type = WorkloadType::TICKET_BOOKING;
     TicketingWorkloadEngine engine1(cfg);
+    engine1.set_cache_hierarchy(&cache);
+    engine1.set_virtual_memory(&vm);
     engine1.run_all_workloads();
     auto metrics1 = engine1.get_metrics();
 
     cfg.workload_type = WorkloadType::PASSENGER_RETRIEVAL;
     TicketingWorkloadEngine engine2(cfg);
+    engine2.set_cache_hierarchy(&cache);
+    engine2.set_virtual_memory(&vm);
     engine2.run_all_workloads();
     auto metrics2 = engine2.get_metrics();
 
     assert(metrics1.total_requests != metrics2.total_requests ||
            metrics1.memory_accesses != metrics2.memory_accesses ||
            metrics1.cache_hits != metrics2.cache_hits);
+    (void)metrics1;
+    (void)metrics2;
 }
 
 // ============================================
@@ -519,7 +676,7 @@ TEST(json_output_validation) {
     engine.perform_bulk_transfer_workload();
     engine.perform_traffic_simulation();
 
-    SimulationResult result = engine.run();
+    SimulationResult result = engine.get_result();
     assert(!result.workload_comparisons.empty());
 }
 
@@ -533,9 +690,8 @@ TEST(all_five_workloads_execute) {
     engine.perform_reservation_database_workload();
     engine.perform_bulk_transfer_workload();
 
-    SimulationResult result = engine.run();
-    uint64_t workload_count = result.workload_comparisons.size();
-    assert(workload_count == 5);
+    SimulationResult result = engine.get_result();
+    assert(result.workload_comparisons.size() == 5);
 }
 
 int main() {
