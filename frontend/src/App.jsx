@@ -6,6 +6,8 @@ import VirtualMemory from './pages/VirtualMemory';
 import IEEE754 from './pages/IEEE754';
 import IOInterface from './pages/IOInterface';
 import PeakLoad from './pages/PeakLoad';
+import SimulationHistory from './pages/SimulationHistory';
+import Analytics from './pages/Analytics';
 
 function App() {
   return (
@@ -18,6 +20,8 @@ function App() {
           <Route path="/floating-point" element={<IEEE754 />} />
           <Route path="/io" element={<IOInterface />} />
           <Route path="/workload" element={<PeakLoad />} />
+          <Route path="/history" element={<SimulationHistory />} />
+          <Route path="/analytics/:id" element={<Analytics />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

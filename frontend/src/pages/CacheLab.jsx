@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeftIcon } from '@heroicons/react/24/outline';
-import { Link } from 'react-router-dom';
+import { Link, ArrowLeftIcon } from 'lucide-react';
 
 function CacheLab() {
   const [config, setConfig] = useState({

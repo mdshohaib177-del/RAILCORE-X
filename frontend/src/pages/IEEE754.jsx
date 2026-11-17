@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Link, ArrowLeftIcon } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { ArrowLeftIcon } from 'lucide-react';
 
 function IEEE754() {
   const [fare, setFare] = useState(150.00);

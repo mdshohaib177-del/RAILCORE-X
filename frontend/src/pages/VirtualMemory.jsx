@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Link, ArrowLeftIcon } from './components';
+import { Link } from 'react-router-dom';
+import { ArrowLeftIcon } from 'lucide-react';
 
 function VirtualMemory() {
-  const [workload, setWorkload] = useState({ request_count: 1000, pattern: 'hotspot' });
+  const [workload, setWorkload] = useState({ request_count: 100, pattern: 'hotspot' });
 
   return (
     <motion.div
@@ -26,7 +27,7 @@ function VirtualMemory() {
           className="mb-8"
         >
           <h1 className="text-3xl font-bold text-primary mb-2">Virtual Memory</h1>
-          <p className="text-gray-400">Page tables, TLB, and page replacement simulation</p>
+          <p className="text-gray-400">Page tables, TLB simulation, and page replacement algorithms</p>
         </motion.div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

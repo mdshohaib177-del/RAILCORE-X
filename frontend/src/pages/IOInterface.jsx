@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Link, ArrowLeftIcon } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { ArrowLeftIcon } from 'lucide-react';
 
 function IOInterface() {
   const [transferSize, setTransferSize] = useState(1024 * 1024); // 1MB

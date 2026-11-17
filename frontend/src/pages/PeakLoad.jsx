@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Link, ArrowLeftIcon } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { ArrowLeftIcon } from 'lucide-react';
+import simulationApi from '../api/simulation.api';
 
 function PeakLoad() {
   const [config, setConfig] = useState({
@@ -8,6 +10,26 @@ function PeakLoad() {
     pattern: 'hotspot',
     seed: 42
   });
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+
+  const handleRun = async () => {
+    setRunning(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const data = await simulationApi.runSimulation({
+        workload: config
+      });
+      setResult(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRunning(false);
+    }
+  };
 
   return (
     <motion.div
@@ -89,11 +111,53 @@ function PeakLoad() {
 
           <motion.button
             whileTap={{ scale: 0.95 }}
-            className="mt-6 px-6 py-3 bg-gradient-to-r from-primary to-cyan-500 text-white rounded-lg font-semibold hover:scale-105 transition-transform"
+            disabled={running}
+            onClick={handleRun}
+            className="mt-6 px-6 py-3 bg-gradient-to-r from-primary to-cyan-500 text-white rounded-lg font-semibold hover:scale-105 transition-transform disabled:opacity-50"
           >
-            Start Simulation
+            {running ? 'Running...' : 'Start Simulation'}
           </motion.button>
         </div>
+
+        {error && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="mt-6 bg-red-500/10 border border-red-500/20 rounded-xl p-6"
+          >
+            <p className="text-red-400">{error}</p>
+          </motion.div>
+        )}
+
+        {result && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="mt-6 bg-green-500/10 border border-green-500/20 rounded-xl p-6"
+          >
+            <h3 className="text-lg font-semibold text-green-400 mb-4">Simulation Completed</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <p className="text-sm text-gray-400">Total Cycles</p>
+                <p className="text-xl font-bold text-primary">{result.summary?.total_cycles || 0}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-400">Total Fare</p>
+                <p className="text-xl font-bold text-primary">₹{result.summary?.total_fare || 0}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-400">L1 Hit Ratio</p>
+                <p className="text-xl font-bold text-primary">{(result.cache_stats?.l1?.hit_ratio * 100 || 0).toFixed(1)}%</p>
+              </div>
+            </div>
+            <Link
+              to={`/analytics/${result.simulation_id}`}
+              className="mt-4 inline-block px-4 py-2 bg-primary text-white rounded hover:scale-105 transition-transform"
+            >
+              View Analytics
+            </Link>
+          </motion.div>
+        )}
       </div>
     </motion.div>
   );
