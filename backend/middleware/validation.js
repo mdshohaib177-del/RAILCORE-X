@@ -1,4 +1,5 @@
 const VALID_PATTERNS = ['sequential', 'random', 'repetitive', 'hotspot'];
+const VALID_REPLACEMENT_POLICIES = ['LRU', 'FIFO'];
 
 const DEFAULT_CONFIG = {
   cache: {
@@ -73,6 +74,21 @@ function validateConfig(config) {
       errors.push('l3_size must be a number >= 1048576');
     }
   }
+  if (cache.l1_replacement !== undefined) {
+    if (typeof cache.l1_replacement !== 'string' || !VALID_REPLACEMENT_POLICIES.includes(cache.l1_replacement)) {
+      errors.push(`l1_replacement must be one of: ${VALID_REPLACEMENT_POLICIES.join(', ')}`);
+    }
+  }
+  if (cache.l2_replacement !== undefined) {
+    if (typeof cache.l2_replacement !== 'string' || !VALID_REPLACEMENT_POLICIES.includes(cache.l2_replacement)) {
+      errors.push(`l2_replacement must be one of: ${VALID_REPLACEMENT_POLICIES.join(', ')}`);
+    }
+  }
+  if (cache.l3_replacement !== undefined) {
+    if (typeof cache.l3_replacement !== 'string' || !VALID_REPLACEMENT_POLICIES.includes(cache.l3_replacement)) {
+      errors.push(`l3_replacement must be one of: ${VALID_REPLACEMENT_POLICIES.join(', ')}`);
+    }
+  }
 
   const memory = config.memory || {};
   if (memory.page_size !== undefined) {
@@ -83,6 +99,16 @@ function validateConfig(config) {
   if (memory.tlb_size !== undefined) {
     if (typeof memory.tlb_size !== 'number' || memory.tlb_size < 4) {
       errors.push('tlb_size must be a number >= 4');
+    }
+  }
+  if (memory.tlb_replacement !== undefined) {
+    if (typeof memory.tlb_replacement !== 'string' || !VALID_REPLACEMENT_POLICIES.includes(memory.tlb_replacement)) {
+      errors.push(`tlb_replacement must be one of: ${VALID_REPLACEMENT_POLICIES.join(', ')}`);
+    }
+  }
+  if (memory.page_replacement !== undefined) {
+    if (typeof memory.page_replacement !== 'string' || !VALID_REPLACEMENT_POLICIES.includes(memory.page_replacement)) {
+      errors.push(`page_replacement must be one of: ${VALID_REPLACEMENT_POLICIES.join(', ')}`);
     }
   }
 
@@ -141,5 +167,6 @@ module.exports = {
   validateConfig,
   validateWorkloadConfig,
   VALID_PATTERNS,
+  VALID_REPLACEMENT_POLICIES,
   DEFAULT_CONFIG
 };

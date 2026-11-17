@@ -607,12 +607,23 @@ describe('RAILCORE X Backend API', () => {
       expect(result.valid).toBe(true);
     });
 
-    test('currently accepts invalid replacement policies (known gap)', () => {
+    test('validates replacement policies against C++ implementation (LRU/FIFO only)', () => {
       const result = validateConfig({
         cache: { l1_replacement: 'INVALID' },
         memory: { page_replacement: 'INVALID', tlb_replacement: 'INVALID' }
       });
-      expect(result.valid).toBe(true); // Current behavior - gap identified
+      expect(result.valid).toBe(false);
+      expect(result.errors.some(e => e.includes('l1_replacement'))).toBe(true);
+      expect(result.errors.some(e => e.includes('page_replacement'))).toBe(true);
+      expect(result.errors.some(e => e.includes('tlb_replacement'))).toBe(true);
+    });
+
+    test('accepts valid replacement policies', () => {
+      const result = validateConfig({
+        cache: { l1_replacement: 'LRU', l2_replacement: 'FIFO', l3_replacement: 'LRU' },
+        memory: { page_replacement: 'FIFO', tlb_replacement: 'LRU' }
+      });
+      expect(result.valid).toBe(true);
     });
   });
 });

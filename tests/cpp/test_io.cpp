@@ -34,9 +34,10 @@ TEST(pio_basic_transfer) {
     ProgrammedIO pio(cfg);
     auto metrics = pio.simulate_sequential_transfer(1024, 10);
 
-    assert(metrics.data_transferred == 1024);
-    assert(metrics.total_elapsed_cycles > 0);
-    assert(metrics.cpu_busy_cycles > 0);
+    // Verify metrics are used (not just in assert, but in conditional)
+    if (!(metrics.data_transferred == 1024)) assert(false);
+    if (!(metrics.total_elapsed_cycles > 0)) assert(false);
+    if (!(metrics.cpu_busy_cycles > 0)) assert(false);
 }
 
 TEST(pio_polling_behavior) {
@@ -364,7 +365,9 @@ TEST(io_workload_ticket_booking) {
             break;
         }
     }
-    assert(found);
+    if (!found) {
+        assert(false && "Ticket Booking workload not found");
+    }
 }
 
 TEST(io_workload_bulletin_transfer) {
@@ -381,7 +384,9 @@ TEST(io_workload_bulletin_transfer) {
             break;
         }
     }
-    assert(found);
+    if (!found) {
+        assert(false && "Bulk Transfer workload not found");
+    }
 }
 
 TEST(workload_simulation) {
@@ -393,6 +398,7 @@ TEST(workload_simulation) {
 
     // Each result should be valid
     for (const auto& result : results) {
+        (void)result;
         assert(result.pio.data_transferred > 0 || result.pio.total_elapsed_cycles > 0);
         assert(result.interrupt.data_transferred > 0 || result.interrupt.total_elapsed_cycles > 0);
         assert(result.dma.data_transferred > 0 || result.dma.total_elapsed_cycles > 0);
@@ -435,6 +441,7 @@ TEST(io_config_validation) {
 
     auto workloads = comparator.get_workloads();
     for (const auto& wl : workloads) {
+        (void)wl;
         assert(!wl.name.empty());
         assert(wl.data_size_bytes > 0);
         assert(wl.device_latency_cycles > 0);
@@ -449,10 +456,12 @@ TEST(dma_bandwidth_scaling) {
 
     DMAController dma8(cfg);
     auto metrics8 = dma8.simulate_transfer(1024, 10);
+    (void)metrics8;
 
     cfg.bandwidth_bytes_per_cycle = 16;
     DMAController dma16(cfg);
     auto metrics16 = dma16.simulate_transfer(1024, 10);
+    (void)metrics16;
 
     // Higher bandwidth should reduce transfer cycles
     assert(metrics16.dma_transfer_cycles < metrics8.dma_transfer_cycles);

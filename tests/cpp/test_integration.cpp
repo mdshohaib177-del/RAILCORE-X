@@ -143,8 +143,7 @@ TEST(vm_statistics_valid) {
     assert(engine.initialize(config_json));
     auto result = engine.run();
 
-    uint64_t total = result.vm.tlb_hits + result.vm.tlb_misses;
-    assert(total == 1000);
+    assert((result.vm.tlb_hits + result.vm.tlb_misses) == 1000);
     assert(result.vm.tlb_hits > 0 || result.vm.tlb_misses > 0);
 }
 
@@ -168,8 +167,7 @@ TEST(fare_calculation) {
     assert(engine.initialize(config_json));
     auto result = engine.run();
 
-    double expected = 150.0 + (150.0 * 0.18) + 25.0;
-    assert(std::abs(result.total_fare - expected) < 0.01);
+    assert(std::abs(result.total_fare - (150.0 + (150.0 * 0.18) + 25.0)) < 0.01);
 }
 
 TEST(workload_type_detection) {

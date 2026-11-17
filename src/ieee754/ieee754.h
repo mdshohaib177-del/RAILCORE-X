@@ -7,6 +7,7 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
+#include <cstring>
 #include "../common/types.h"
 
 namespace railcore {
@@ -133,7 +134,8 @@ class IEEE754 {
 public:
     static IEEE754Components decompose_single(float value) {
         IEEE754Components result{};
-        uint32_t bits = *reinterpret_cast<const uint32_t*>(&value);
+        uint32_t bits;
+        std::memcpy(&bits, &value, sizeof(bits));
         result.sign = (bits >> 31) & 1;
         result.exponent = (bits >> 23) & 0xFF;
         result.mantissa = bits & 0x7FFFFF;
@@ -146,7 +148,8 @@ public:
 
     static IEEE754DoubleComponents decompose_double(double value) {
         IEEE754DoubleComponents result{};
-        uint64_t bits = *reinterpret_cast<const uint64_t*>(&value);
+        uint64_t bits;
+        std::memcpy(&bits, &value, sizeof(bits));
         result.sign = static_cast<uint32_t>((bits >> 63) & 1);
         result.exponent = static_cast<uint32_t>((bits >> 52) & 0x7FF);
         result.mantissa = static_cast<uint64_t>(bits & 0xFFFFFFFFFFFFULL);
@@ -155,14 +158,18 @@ public:
 
     static float compose_single(const IEEE754Components& comp) {
         uint32_t bits = (comp.sign << 31) | (comp.exponent << 23) | comp.mantissa;
-        return *reinterpret_cast<float*>(&bits);
+        float result;
+        std::memcpy(&result, &bits, sizeof(result));
+        return result;
     }
 
     static double compose_double(const IEEE754DoubleComponents& comp) {
         uint64_t bits = (static_cast<uint64_t>(comp.sign) << 63ULL) |
                         (static_cast<uint64_t>(comp.exponent) << 52ULL) |
                         (comp.mantissa & 0xFFFFFFFFFFFFULL);
-        return *reinterpret_cast<const double*>(&bits);
+        double result;
+        std::memcpy(&result, &bits, sizeof(result));
+        return result;
     }
 
     static bool is_nan(float value) { return std::isnan(value); }
