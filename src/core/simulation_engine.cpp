@@ -57,7 +57,7 @@ void SimulationEngine::reset() {
     result_.workload = SimulationResult::WorkloadStats{};
     result_.events.clear();
 
-    std::cout << "[INFO] SimulationEngine: Reset to initial state\n";
+    std::cerr << "[INFO] SimulationEngine: Reset to initial state\n";
 }
 
 SimulationResult SimulationEngine::run() {

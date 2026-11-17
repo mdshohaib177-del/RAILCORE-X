@@ -18,7 +18,7 @@ public:
 
 private:
     void log(const char* level, const std::string& msg) {
-        std::cout << "[" << level << "] " << name_ << ": " << msg << std::endl;
+        std::cerr << "[" << level << "] " << name_ << ": " << msg << std::endl;
     }
 
     std::string name_;

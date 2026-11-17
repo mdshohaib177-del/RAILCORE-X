@@ -158,8 +158,9 @@ TEST(fare_calculation) {
             "page_size": 4096, "tlb_size": 64
         },
         "workload": {
-            "request_count": 10, "pattern": "sequential", "seed": 42,
-            "fare_base": 150.0, "tax_rate": 0.18, "reservation_charge": 25.0
+            "request_count": 100, "pattern": "sequential", "seed": 42,
+            "fare_base": 150.0, "tax_rate": 0.18, "reservation_charge": 25.0,
+            "discount_rate": 0.0
         }
     })";
 
