@@ -118,6 +118,8 @@ int main(int argc, char* argv[]) {
     output["vm_stats"]["tlb_hits"] = result.vm.tlb_hits;
     output["vm_stats"]["tlb_misses"] = result.vm.tlb_misses;
     output["vm_stats"]["page_faults"] = result.vm.page_faults;
+    output["vm_stats"]["page_walks"] = result.vm.page_walks;
+    output["vm_stats"]["tlb_hit_ratio"] = result.vm.tlb_hit_ratio;
     output["total_fare"] = result.total_fare;
 
     json fare_breakdown;

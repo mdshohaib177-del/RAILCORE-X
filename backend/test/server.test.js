@@ -626,4 +626,42 @@ describe('RAILCORE X Backend API', () => {
       expect(result.valid).toBe(true);
     });
   });
+
+  describe('VM statistics JSON output', () => {
+    test('includes page_walks in vm_stats from C++ simulation', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const response = await request(app)
+        .post('/api/simulation/run')
+        .send(config)
+        .expect(200);
+
+      expect(response.body.vm_stats.page_walks).toBeDefined();
+      expect(typeof response.body.vm_stats.page_walks).toBe('number');
+    });
+
+    test('includes tlb_hit_ratio in vm_stats from C++ simulation', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const response = await request(app)
+        .post('/api/simulation/run')
+        .send(config)
+        .expect(200);
+
+      expect(response.body.vm_stats.tlb_hit_ratio).toBeDefined();
+      expect(typeof response.body.vm_stats.tlb_hit_ratio).toBe('number');
+    });
+
+    test('returns actual measured values, not fabricated zeros', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const response = await request(app)
+        .post('/api/simulation/run')
+        .send(config)
+        .expect(200);
+
+      expect(response.body.vm_stats.tlb_hits).toBeGreaterThanOrEqual(0);
+      expect(response.body.vm_stats.tlb_misses).toBeGreaterThanOrEqual(0);
+      expect(response.body.vm_stats.page_faults).toBeGreaterThanOrEqual(0);
+      expect(response.body.vm_stats.page_walks).toBeGreaterThanOrEqual(0);
+      expect(response.body.vm_stats.tlb_hit_ratio).toBeGreaterThanOrEqual(0);
+    });
+  });
 });

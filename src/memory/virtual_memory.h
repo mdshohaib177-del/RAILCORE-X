@@ -129,7 +129,12 @@ public:
 
     void update_statistics();
 
-    const VMStatistics& get_statistics() const { return stats_; }
+    VMStatistics get_statistics() const {
+        VMStatistics result = stats_;
+        result.tlb_hit_ratio = result.tlb_accesses > 0 ?
+            static_cast<double>(result.tlb_hits) / result.tlb_accesses : 0.0;
+        return result;
+    }
 
     void reset();
 
