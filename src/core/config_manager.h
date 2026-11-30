@@ -84,6 +84,12 @@ private:
         config_.cache.replacement = c.value("l1_replacement", config_.cache.replacement);
         config_.cache.l2_size = c.value("l2_size", config_.cache.l2_size);
         config_.cache.l3_size = c.value("l3_size", config_.cache.l3_size);
+        config_.cache.l2_block_size = c.value("l2_block_size", config_.cache.l2_block_size);
+        config_.cache.l2_associativity = c.value("l2_associativity", config_.cache.l2_associativity);
+        config_.cache.l2_replacement = c.value("l2_replacement", config_.cache.l2_replacement);
+        config_.cache.l3_block_size = c.value("l3_block_size", config_.cache.l3_block_size);
+        config_.cache.l3_associativity = c.value("l3_associativity", config_.cache.l3_associativity);
+        config_.cache.l3_replacement = c.value("l3_replacement", config_.cache.l3_replacement);
     }
 
     void parse_memory(const nlohmann::json& j) {
@@ -92,6 +98,7 @@ private:
         config_.memory.physical_memory_mb = m.value("physical_memory_mb", config_.memory.physical_memory_mb);
         config_.memory.swap_size_mb = m.value("swap_size_mb", config_.memory.swap_size_mb);
         config_.memory.tlb_size = m.value("tlb_size", config_.memory.tlb_size);
+        config_.memory.tlb_replacement = m.value("tlb_replacement", config_.memory.tlb_replacement);
         config_.memory.page_replacement = m.value("page_replacement", config_.memory.page_replacement);
     }
 
@@ -100,6 +107,9 @@ private:
         config_.io.dma_enabled = i.value("dma_enabled", config_.io.dma_enabled);
         config_.io.interrupt_latency_cycles = i.value("interrupt_latency_cycles", config_.io.interrupt_latency_cycles);
         config_.io.dma_bandwidth_bytes = i.value("dma_bandwidth_bytes", config_.io.dma_bandwidth_bytes);
+        config_.io.programmed_io_cycles_per_byte = i.value("programmed_io_cycles_per_byte", config_.io.programmed_io_cycles_per_byte);
+        config_.io.device_latency_cycles = i.value("device_latency_cycles", config_.io.device_latency_cycles);
+        config_.io.interrupt_vector_base = i.value("interrupt_vector_base", config_.io.interrupt_vector_base);
     }
 
     void parse_workload(const nlohmann::json& w) {

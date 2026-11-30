@@ -31,6 +31,7 @@ struct SimulationResult {
         uint64_t tlb_misses = 0;
         uint64_t page_faults = 0;
         uint64_t page_walks = 0;
+        uint64_t page_replacements = 0;
         double tlb_hit_ratio = 0.0;
     };
     VMStats vm;

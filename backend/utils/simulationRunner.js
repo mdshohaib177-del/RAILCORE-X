@@ -45,7 +45,7 @@ async function runSimulation(config) {
       },
       fare_breakdown: result.fare_breakdown || {},
       ieee754_stats: result.ieee754_stats || result.ieee754 || {},
-      io_stats: result.io_stats || result.io_comparison || {},
+      io_stats: result.io_stats || {},
       workload_config: config.workload || {},
       workload_comparisons: result.workload_comparisons || [],
       raw_result: result
@@ -190,11 +190,12 @@ async function runSimulationWithArgs(config) {
         tlb_misses: result.vm_stats?.tlb_misses || 0,
         page_faults: result.vm_stats?.page_faults || 0,
         page_walks: result.vm_stats?.page_walks || 0,
+        page_replacements: result.vm_stats?.page_replacements || 0,
         tlb_hit_ratio: result.vm_stats?.tlb_hit_ratio || 0
       },
       fare_breakdown: result.fare_breakdown || {},
       ieee754_stats: result.ieee754_stats || result.ieee754 || {},
-      io_stats: result.io_stats || result.io_comparison || {},
+      io_stats: result.io_stats || {},
       workload_config: config.workload || {},
       workload_comparisons: result.workload_comparisons || [],
       raw_result: result

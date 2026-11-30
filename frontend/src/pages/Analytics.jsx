@@ -172,7 +172,7 @@ function Analytics({ match }) {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           {MetricCard('Total Cycles', data.performance_summary?.total_cycles?.toLocaleString() || '0', '', Zap, 0, 'primary')}
-          {MetricCard('L1 Hit Ratio', (data.cache_analysis?.l1?.hit_ratio * 100 || 0).toFixed(2) + '%', '', Cache, 0)}
+          {MetricCard('L1 Hit Ratio', (data.cache_analysis?.l1?.hit_ratio * 100 || 0).toFixed(2) + '%', '', Cpu, 0)}
           {MetricCard('TLB Hit Ratio', (data.memory_analysis?.tlb_hit_ratio * 100 || 0).toFixed(2) + '%', '', Database, 0)}
           {MetricCard('Total Fare', '₹' + (data.performance_summary?.total_fare?.toFixed(2) || '0'), '', BarChart3, 0)}
         </div>

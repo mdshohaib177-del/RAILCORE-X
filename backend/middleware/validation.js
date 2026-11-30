@@ -1,5 +1,6 @@
 const VALID_PATTERNS = ['sequential', 'random', 'repetitive', 'hotspot'];
 const VALID_REPLACEMENT_POLICIES = ['LRU', 'FIFO'];
+const VALID_PAGE_SIZES = [1024, 2048, 4096, 8192, 16384, 32768, 65536];
 
 const DEFAULT_CONFIG = {
   cache: {
@@ -23,6 +24,14 @@ const DEFAULT_CONFIG = {
     tlb_size: 64,
     tlb_replacement: 'LRU',
     page_replacement: 'LRU'
+  },
+  io: {
+    dma_enabled: true,
+    interrupt_latency_cycles: 4,
+    dma_bandwidth_bytes: 1000000000,
+    programmed_io_cycles_per_byte: 1,
+    device_latency_cycles: 10,
+    interrupt_vector_base: 128
   },
   workload: {
     request_count: 100,
@@ -74,6 +83,26 @@ function validateConfig(config) {
       errors.push('l3_size must be a number >= 1048576');
     }
   }
+  if (cache.l2_block_size !== undefined) {
+    if (typeof cache.l2_block_size !== 'number' || ![16, 32, 64, 128].includes(cache.l2_block_size)) {
+      errors.push('l2_block_size must be one of: 16, 32, 64, 128');
+    }
+  }
+  if (cache.l3_block_size !== undefined) {
+    if (typeof cache.l3_block_size !== 'number' || ![16, 32, 64, 128].includes(cache.l3_block_size)) {
+      errors.push('l3_block_size must be one of: 16, 32, 64, 128');
+    }
+  }
+  if (cache.l2_associativity !== undefined) {
+    if (typeof cache.l2_associativity !== 'number' || ![1, 2, 4, 8, 16, 32].includes(cache.l2_associativity)) {
+      errors.push('l2_associativity must be one of: 1, 2, 4, 8, 16, 32');
+    }
+  }
+  if (cache.l3_associativity !== undefined) {
+    if (typeof cache.l3_associativity !== 'number' || ![1, 2, 4, 8, 16, 32].includes(cache.l3_associativity)) {
+      errors.push('l3_associativity must be one of: 1, 2, 4, 8, 16, 32');
+    }
+  }
   if (cache.l1_replacement !== undefined) {
     if (typeof cache.l1_replacement !== 'string' || !VALID_REPLACEMENT_POLICIES.includes(cache.l1_replacement)) {
       errors.push(`l1_replacement must be one of: ${VALID_REPLACEMENT_POLICIES.join(', ')}`);
@@ -92,13 +121,23 @@ function validateConfig(config) {
 
   const memory = config.memory || {};
   if (memory.page_size !== undefined) {
-    if (typeof memory.page_size !== 'number' || ![4096, 1024, 2048, 8192].includes(memory.page_size)) {
-      errors.push('page_size must be one of: 4096, 1024, 2048, 8192');
+    if (typeof memory.page_size !== 'number' || !VALID_PAGE_SIZES.includes(memory.page_size)) {
+      errors.push('page_size must be one of: 1024, 2048, 4096, 8192, 16384, 32768, 65536');
+    }
+  }
+  if (memory.physical_memory_mb !== undefined) {
+    if (typeof memory.physical_memory_mb !== 'number' || memory.physical_memory_mb < 1 || memory.physical_memory_mb > 65536) {
+      errors.push('physical_memory_mb must be a number between 1 and 65536');
+    }
+  }
+  if (memory.swap_size_mb !== undefined) {
+    if (typeof memory.swap_size_mb !== 'number' || memory.swap_size_mb < 1 || memory.swap_size_mb > 65536) {
+      errors.push('swap_size_mb must be a number between 1 and 65536');
     }
   }
   if (memory.tlb_size !== undefined) {
-    if (typeof memory.tlb_size !== 'number' || memory.tlb_size < 4) {
-      errors.push('tlb_size must be a number >= 4');
+    if (typeof memory.tlb_size !== 'number' || memory.tlb_size < 4 || memory.tlb_size > 4096) {
+      errors.push('tlb_size must be a number between 4 and 4096');
     }
   }
   if (memory.tlb_replacement !== undefined) {
@@ -141,6 +180,39 @@ function validateConfig(config) {
   if (workload.reservation_charge !== undefined) {
     if (typeof workload.reservation_charge !== 'number' || workload.reservation_charge < 0 || workload.reservation_charge > 1000) {
       errors.push('reservation_charge must be a number between 0 and 1000');
+    }
+  }
+
+  // I/O configuration validation
+  const io = config.io || {};
+  if (io.dma_enabled !== undefined) {
+    if (typeof io.dma_enabled !== 'boolean') {
+      errors.push('dma_enabled must be a boolean');
+    }
+  }
+  if (io.interrupt_latency_cycles !== undefined) {
+    if (typeof io.interrupt_latency_cycles !== 'number' || io.interrupt_latency_cycles < 1 || io.interrupt_latency_cycles > 10000) {
+      errors.push('interrupt_latency_cycles must be a number between 1 and 10000');
+    }
+  }
+  if (io.dma_bandwidth_bytes !== undefined) {
+    if (typeof io.dma_bandwidth_bytes !== 'number' || io.dma_bandwidth_bytes < 1 || io.dma_bandwidth_bytes > 10000000000) {
+      errors.push('dma_bandwidth_bytes must be a number between 1 and 10000000000');
+    }
+  }
+  if (io.programmed_io_cycles_per_byte !== undefined) {
+    if (typeof io.programmed_io_cycles_per_byte !== 'number' || io.programmed_io_cycles_per_byte < 1 || io.programmed_io_cycles_per_byte > 1000) {
+      errors.push('programmed_io_cycles_per_byte must be a number between 1 and 1000');
+    }
+  }
+  if (io.device_latency_cycles !== undefined) {
+    if (typeof io.device_latency_cycles !== 'number' || io.device_latency_cycles < 1 || io.device_latency_cycles > 100000) {
+      errors.push('device_latency_cycles must be a number between 1 and 100000');
+    }
+  }
+  if (io.interrupt_vector_base !== undefined) {
+    if (typeof io.interrupt_vector_base !== 'number' || io.interrupt_vector_base < 0 || io.interrupt_vector_base > 65535) {
+      errors.push('interrupt_vector_base must be a number between 0 and 65535');
     }
   }
 

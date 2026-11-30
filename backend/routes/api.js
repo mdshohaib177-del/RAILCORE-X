@@ -2,7 +2,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const controller = require('../controllers/simulationController');
-const { validateConfig } = require('../middleware/validation');
+const { validateConfig, DEFAULT_CONFIG } = require('../middleware/validation');
 const fileManager = require('../utils/fileManager');
 
 const router = express.Router();
@@ -48,6 +48,14 @@ router.get('/config', (req, res) => {
         tlb_replacement: 'LRU',
         page_replacement: 'LRU'
       },
+      io: {
+        dma_enabled: true,
+        interrupt_latency_cycles: 4,
+        dma_bandwidth_bytes: 1000000000,
+        programmed_io_cycles_per_byte: 1,
+        device_latency_cycles: 10,
+        interrupt_vector_base: 128
+      },
       workload: {
         request_count: 100,
         pattern: 'sequential',
@@ -66,7 +74,12 @@ router.get('/config', (req, res) => {
       l1_size: { min: 1024 },
       l2_size: { min: 16384 },
       l3_size: { min: 1048576 },
-      seed: { min: 1, max: 1000000 }
+      seed: { min: 1, max: 1000000 },
+      interrupt_latency_cycles: { min: 1, max: 10000 },
+      dma_bandwidth_bytes: { min: 1, max: 10000000000 },
+      programmed_io_cycles_per_byte: { min: 1, max: 1000 },
+      device_latency_cycles: { min: 1, max: 100000 },
+      interrupt_vector_base: { min: 0, max: 65535 }
     }
   });
 });
@@ -79,11 +92,17 @@ router.put('/config', (req, res) => {
       details: result.errors
     });
   }
-  // Configuration is valid - return success with the validated config
+  // Configuration is valid - return success with the validated config merged with defaults
+  const fullConfig = {
+    cache: { ...DEFAULT_CONFIG.cache, ...(req.body.cache || {}) },
+    memory: { ...DEFAULT_CONFIG.memory, ...(req.body.memory || {}) },
+    io: { ...DEFAULT_CONFIG.io, ...(req.body.io || {}) },
+    workload: { ...DEFAULT_CONFIG.workload, ...(req.body.workload || {}) }
+  };
   res.json({
     success: true,
     message: 'Configuration validated successfully',
-    config: req.body
+    config: fullConfig
   });
 });
 
@@ -98,6 +117,13 @@ router.get('/simulation/:id', controller.getSimulationHandler);
 router.post('/simulation/compare', controller.compareHandler);
 
 router.get('/analytics/:id', controller.getAnalyticsHandler);
+
+router.get('/ieee754/:id', controller.getSimulationHandler);
+
+router.post('/ieee754/decompose', controller.decomposeHandler);
+router.post('/ieee754/classify', controller.classifyHandler);
+router.post('/ieee754/precision-compare', controller.precisionCompareHandler);
+router.post('/ieee754/convert', controller.convertHandler);
 
 router.get('/export/:id/json', controller.exportJsonHandler);
 

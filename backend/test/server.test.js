@@ -50,7 +50,12 @@ const mockSimulationResult = {
     },
     fare_breakdown: { base: 15000, tax: 2700, reservation: 7300 },
     ieee754_stats: { operations: 100000, errors: 0 },
-    io_stats: { pio: 100, interrupt: 50, dma: 25 },
+    io_stats: {
+      pio: { total_polling_ops: 100, cpu_polling_cycles: 5000, cpu_busy_cycles: 8000, device_waiting_cycles: 2000, transfer_cycles: 1000, total_elapsed_cycles: 16000, data_transferred: 4096, cpu_utilization: 0.5, throughput: 0.25, overhead_cycles: 8000 },
+      interrupt: { interrupt_count: 50, interrupt_handling_cycles: 2000, context_switch_overhead: 1000, cpu_busy_cycles: 4000, device_waiting_cycles: 3000, transfer_cycles: 800, total_elapsed_cycles: 10800, data_transferred: 4096, cpu_utilization: 0.37, throughput: 0.38, overhead_cycles: 3000 },
+      dma: { dma_setup_cycles: 100, dma_transfer_cycles: 512, cpu_busy_cycles: 200, completion_interrupt_overhead: 50, total_elapsed_cycles: 862, data_transferred: 4096, cpu_utilization: 0.023, throughput: 4.75, overhead_cycles: 150 },
+      comparison: { pio_vs_interrupt_speedup: 1.48, pio_vs_dma_speedup: 18.56, interrupt_vs_dma_speedup: 12.53, best_method: 'DMA' }
+    },
     workload_config: { pattern: 'sequential', request_count: 100 },
     workload_comparisons: [],
     raw_result: {}
@@ -58,6 +63,82 @@ const mockSimulationResult = {
 };
 
 let mockSimulationCounter = 0;
+const mockIoStats = {
+  pio: {
+    total_polling_ops: 100,
+    cpu_polling_cycles: 5000,
+    cpu_busy_cycles: 8000,
+    device_waiting_cycles: 2000,
+    transfer_cycles: 1000,
+    total_elapsed_cycles: 16000,
+    data_transferred: 4096,
+    cpu_utilization: 0.5,
+    throughput: 0.25,
+    overhead_cycles: 8000
+  },
+  interrupt: {
+    interrupt_count: 50,
+    interrupt_handling_cycles: 2000,
+    context_switch_overhead: 1000,
+    cpu_busy_cycles: 4000,
+    device_waiting_cycles: 3000,
+    transfer_cycles: 800,
+    total_elapsed_cycles: 10800,
+    data_transferred: 4096,
+    cpu_utilization: 0.37,
+    throughput: 0.38,
+    overhead_cycles: 3000
+  },
+  dma: {
+    dma_setup_cycles: 100,
+    dma_transfer_cycles: 512,
+    cpu_busy_cycles: 200,
+    completion_interrupt_overhead: 50,
+    total_elapsed_cycles: 862,
+    data_transferred: 4096,
+    cpu_utilization: 0.023,
+    throughput: 4.75,
+    overhead_cycles: 150
+  },
+  comparison: { pio_vs_interrupt_speedup: 1.48, pio_vs_dma_speedup: 18.56, interrupt_vs_dma_speedup: 12.53, best_method: 'DMA' }
+};
+
+const mockFullSimulationResult = {
+  id: 'sim_test_full',
+  result: {
+    simulation_id: 'sim_test_full',
+    status: 'completed',
+    started_at: new Date().toISOString(),
+    completed_at: new Date().toISOString(),
+    config: {},
+    summary: {
+      total_cycles: 1000000,
+      elapsed_ms: 50,
+      total_fare: 25000
+    },
+    cache_stats: {
+      l1: { accesses: 500000, hits: 450000, misses: 50000, hit_ratio: 0.9 },
+      l2: { accesses: 50000, hits: 40000, misses: 10000, hit_ratio: 0.8 },
+      l3: { accesses: 10000, hits: 8000, misses: 2000, hit_ratio: 0.8 },
+      amat: 2.5
+    },
+    vm_stats: {
+      tlb_hits: 90000,
+      tlb_misses: 10000,
+      page_faults: 500,
+      page_walks: 0,
+      page_replacements: 0,
+      tlb_hit_ratio: 0.9
+    },
+    fare_breakdown: { base: 15000, tax: 2700, reservation: 7300 },
+    ieee754_stats: { operations: 100000, errors: 0 },
+    io_stats: mockIoStats,
+    workload_config: { pattern: 'sequential', request_count: 100 },
+    workload_comparisons: [],
+    raw_result: {}
+  }
+};
+
 jest.mock('../utils/simulationRunner', () => {
   return {
     runSimulation: jest.fn(),
@@ -92,7 +173,7 @@ jest.mock('../utils/simulationRunner', () => {
           },
           fare_breakdown: { base: 15000, tax: 2700, reservation: 7300 },
           ieee754_stats: { operations: 100000, errors: 0 },
-          io_stats: { pio: 100, interrupt: 50, dma: 25 },
+          io_stats: mockIoStats,
           workload_config: { pattern: 'sequential', request_count: 100 },
           workload_comparisons: [],
           raw_result: {}
@@ -662,6 +743,390 @@ describe('RAILCORE X Backend API', () => {
       expect(response.body.vm_stats.page_faults).toBeGreaterThanOrEqual(0);
       expect(response.body.vm_stats.page_walks).toBeGreaterThanOrEqual(0);
       expect(response.body.vm_stats.tlb_hit_ratio).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('I/O Configuration Validation', () => {
+    test('accepts valid I/O configuration', async () => {
+      const validIoConfig = {
+        io: {
+          dma_enabled: true,
+          interrupt_latency_cycles: 4,
+          dma_bandwidth_bytes: 1000000000,
+          programmed_io_cycles_per_byte: 1,
+          device_latency_cycles: 10,
+          interrupt_vector_base: 128
+        },
+        workload: { request_count: 100, pattern: 'sequential', seed: 42, fare_base: 150.0, tax_rate: 0.18, reservation_charge: 25.0 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(validIoConfig)
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.config.io).toBeDefined();
+      expect(response.body.config.io.dma_enabled).toBe(true);
+      expect(response.body.config.io.interrupt_latency_cycles).toBe(4);
+    });
+
+    test('rejects invalid dma_enabled type', async () => {
+      const invalidConfig = {
+        io: { dma_enabled: 'true' },
+        workload: { request_count: 100, pattern: 'sequential', seed: 42 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(invalidConfig)
+        .expect(400);
+
+      expect(response.body.error).toBe('Invalid configuration');
+      expect(response.body.details).toContainEqual(expect.stringContaining('dma_enabled'));
+    });
+
+    test('rejects negative interrupt_latency_cycles', async () => {
+      const invalidConfig = {
+        io: { interrupt_latency_cycles: -1 },
+        workload: { request_count: 100, pattern: 'sequential', seed: 42 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(invalidConfig)
+        .expect(400);
+
+      expect(response.body.error).toBe('Invalid configuration');
+      expect(response.body.details).toContainEqual(expect.stringContaining('interrupt_latency_cycles'));
+    });
+
+    test('rejects negative dma_bandwidth_bytes', async () => {
+      const invalidConfig = {
+        io: { dma_bandwidth_bytes: -100 },
+        workload: { request_count: 100, pattern: 'sequential', seed: 42 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(invalidConfig)
+        .expect(400);
+
+      expect(response.body.error).toBe('Invalid configuration');
+      expect(response.body.details).toContainEqual(expect.stringContaining('dma_bandwidth_bytes'));
+    });
+
+    test('rejects invalid programmed_io_cycles_per_byte', async () => {
+      const invalidConfig = {
+        io: { programmed_io_cycles_per_byte: 0 },
+        workload: { request_count: 100, pattern: 'sequential', seed: 42 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(invalidConfig)
+        .expect(400);
+
+      expect(response.body.error).toBe('Invalid configuration');
+      expect(response.body.details).toContainEqual(expect.stringContaining('programmed_io_cycles_per_byte'));
+    });
+
+    test('rejects invalid device_latency_cycles', async () => {
+      const invalidConfig = {
+        io: { device_latency_cycles: -5 },
+        workload: { request_count: 100, pattern: 'sequential', seed: 42 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(invalidConfig)
+        .expect(400);
+
+      expect(response.body.error).toBe('Invalid configuration');
+      expect(response.body.details).toContainEqual(expect.stringContaining('device_latency_cycles'));
+    });
+
+    test('rejects invalid interrupt_vector_base', async () => {
+      const invalidConfig = {
+        io: { interrupt_vector_base: 70000 },
+        workload: { request_count: 100, pattern: 'sequential', seed: 42 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(invalidConfig)
+        .expect(400);
+
+      expect(response.body.error).toBe('Invalid configuration');
+      expect(response.body.details).toContainEqual(expect.stringContaining('interrupt_vector_base'));
+    });
+
+    test('defaults I/O config when not provided (backward compatibility)', async () => {
+      const configWithoutIo = {
+        workload: { request_count: 100, pattern: 'sequential', seed: 42 }
+      };
+
+      const response = await request(app)
+        .put('/api/config')
+        .send(configWithoutIo)
+        .expect(200);
+
+      expect(response.body.success).toBe(true);
+      expect(response.body.config.io).toBeDefined();
+      expect(response.body.config.io.dma_enabled).toBe(true);
+      expect(response.body.config.io.interrupt_latency_cycles).toBe(4);
+      expect(response.body.config.io.dma_bandwidth_bytes).toBe(1000000000);
+      expect(response.body.config.io.programmed_io_cycles_per_byte).toBe(1);
+      expect(response.body.config.io.device_latency_cycles).toBe(10);
+      expect(response.body.config.io.interrupt_vector_base).toBe(128);
+    });
+  });
+
+  describe('I/O Statistics in Simulation Response', () => {
+    test('includes io_stats with PIO metrics in simulation response', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const response = await request(app)
+        .post('/api/simulation/run')
+        .send(config)
+        .expect(200);
+
+      expect(response.body.io_stats).toBeDefined();
+      expect(response.body.io_stats.pio).toBeDefined();
+      expect(response.body.io_stats.pio.total_polling_ops).toBeDefined();
+      expect(response.body.io_stats.pio.cpu_polling_cycles).toBeDefined();
+      expect(response.body.io_stats.pio.cpu_busy_cycles).toBeDefined();
+      expect(response.body.io_stats.pio.device_waiting_cycles).toBeDefined();
+      expect(response.body.io_stats.pio.transfer_cycles).toBeDefined();
+      expect(response.body.io_stats.pio.total_elapsed_cycles).toBeDefined();
+      expect(response.body.io_stats.pio.data_transferred).toBeDefined();
+      expect(response.body.io_stats.pio.cpu_utilization).toBeDefined();
+      expect(response.body.io_stats.pio.throughput).toBeDefined();
+      expect(response.body.io_stats.pio.overhead_cycles).toBeDefined();
+    });
+
+    test('includes io_stats with Interrupt metrics in simulation response', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const response = await request(app)
+        .post('/api/simulation/run')
+        .send(config)
+        .expect(200);
+
+      expect(response.body.io_stats.interrupt).toBeDefined();
+      expect(response.body.io_stats.interrupt.interrupt_count).toBeDefined();
+      expect(response.body.io_stats.interrupt.interrupt_handling_cycles).toBeDefined();
+      expect(response.body.io_stats.interrupt.context_switch_overhead).toBeDefined();
+      expect(response.body.io_stats.interrupt.cpu_busy_cycles).toBeDefined();
+      expect(response.body.io_stats.interrupt.device_waiting_cycles).toBeDefined();
+      expect(response.body.io_stats.interrupt.transfer_cycles).toBeDefined();
+      expect(response.body.io_stats.interrupt.total_elapsed_cycles).toBeDefined();
+      expect(response.body.io_stats.interrupt.data_transferred).toBeDefined();
+      expect(response.body.io_stats.interrupt.cpu_utilization).toBeDefined();
+      expect(response.body.io_stats.interrupt.throughput).toBeDefined();
+      expect(response.body.io_stats.interrupt.overhead_cycles).toBeDefined();
+    });
+
+    test('includes io_stats with DMA metrics in simulation response', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const response = await request(app)
+        .post('/api/simulation/run')
+        .send(config)
+        .expect(200);
+
+      expect(response.body.io_stats.dma).toBeDefined();
+      expect(response.body.io_stats.dma.dma_setup_cycles).toBeDefined();
+      expect(response.body.io_stats.dma.dma_transfer_cycles).toBeDefined();
+      expect(response.body.io_stats.dma.cpu_busy_cycles).toBeDefined();
+      expect(response.body.io_stats.dma.completion_interrupt_overhead).toBeDefined();
+      expect(response.body.io_stats.dma.total_elapsed_cycles).toBeDefined();
+      expect(response.body.io_stats.dma.data_transferred).toBeDefined();
+      expect(response.body.io_stats.dma.cpu_utilization).toBeDefined();
+      expect(response.body.io_stats.dma.throughput).toBeDefined();
+      expect(response.body.io_stats.dma.overhead_cycles).toBeDefined();
+    });
+
+    test('includes io_stats comparison in simulation response', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const response = await request(app)
+        .post('/api/simulation/run')
+        .send(config)
+        .expect(200);
+
+      expect(response.body.io_stats.comparison).toBeDefined();
+      expect(response.body.io_stats.comparison.pio_vs_interrupt_speedup).toBeDefined();
+      expect(response.body.io_stats.comparison.pio_vs_dma_speedup).toBeDefined();
+      expect(response.body.io_stats.comparison.interrupt_vs_dma_speedup).toBeDefined();
+      expect(response.body.io_stats.comparison.best_method).toBeDefined();
+    });
+  });
+
+  describe('I/O Analytics Output', () => {
+    test('returns io_analysis in analytics endpoint', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      const response = await request(app)
+        .get(`/api/analytics/${simId}`)
+        .expect(200);
+
+      expect(response.body.io_analysis).toBeDefined();
+      expect(response.body.io_analysis.pio).toBeDefined();
+      expect(response.body.io_analysis.interrupt).toBeDefined();
+      expect(response.body.io_analysis.dma).toBeDefined();
+      expect(response.body.io_analysis.comparison).toBeDefined();
+    });
+
+    test('io_analysis contains detailed PIO metrics', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      const response = await request(app)
+        .get(`/api/analytics/${simId}`)
+        .expect(200);
+
+      const pio = response.body.io_analysis.pio;
+      expect(pio.total_polling_ops).toBeDefined();
+      expect(pio.total_elapsed_cycles).toBeDefined();
+      expect(pio.cpu_utilization).toBeDefined();
+      expect(pio.throughput).toBeDefined();
+      expect(pio.overhead_ratio).toBeDefined();
+    });
+
+    test('io_analysis contains detailed Interrupt metrics', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      const response = await request(app)
+        .get(`/api/analytics/${simId}`)
+        .expect(200);
+
+      const intr = response.body.io_analysis.interrupt;
+      expect(intr.interrupt_count).toBeDefined();
+      expect(intr.total_elapsed_cycles).toBeDefined();
+      expect(intr.cpu_utilization).toBeDefined();
+      expect(intr.throughput).toBeDefined();
+      expect(intr.overhead_ratio).toBeDefined();
+    });
+
+    test('io_analysis contains detailed DMA metrics', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      const response = await request(app)
+        .get(`/api/analytics/${simId}`)
+        .expect(200);
+
+      const dma = response.body.io_analysis.dma;
+      expect(dma.dma_setup_cycles).toBeDefined();
+      expect(dma.total_elapsed_cycles).toBeDefined();
+      expect(dma.cpu_utilization).toBeDefined();
+      expect(dma.throughput).toBeDefined();
+      expect(dma.overhead_ratio).toBeDefined();
+    });
+
+    test('io_analysis comparison has speedups and best method', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      const response = await request(app)
+        .get(`/api/analytics/${simId}`)
+        .expect(200);
+
+      const comp = response.body.io_analysis.comparison;
+      expect(comp.pio_vs_interrupt_speedup).toBeDefined();
+      expect(comp.pio_vs_dma_speedup).toBeDefined();
+      expect(comp.interrupt_vs_dma_speedup).toBeDefined();
+      expect(comp.best_method).toBeDefined();
+    });
+  });
+
+  describe('I/O CSV Export Fields', () => {
+    test('CSV export includes PIO metrics', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      // Store full result in memory for CSV export
+      const controller = require('../controllers/simulationController');
+      controller.simulationStore.set(simId, mockFullSimulationResult.result);
+
+      const response = await request(app)
+        .get(`/api/export/${simId}/csv`)
+        .expect(200);
+
+      expect(response.text).toContain('PIO Total Polling Ops');
+      expect(response.text).toContain('PIO CPU Polling Cycles');
+      expect(response.text).toContain('PIO CPU Busy Cycles');
+      expect(response.text).toContain('PIO CPU Utilization (%)');
+      expect(response.text).toContain('PIO Throughput (bytes/cycle)');
+      expect(response.text).toContain('PIO Overhead Cycles');
+    });
+
+    test('CSV export includes Interrupt metrics', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      // Store full result in memory for CSV export
+      const controller = require('../controllers/simulationController');
+      controller.simulationStore.set(simId, mockFullSimulationResult.result);
+
+      const response = await request(app)
+        .get(`/api/export/${simId}/csv`)
+        .expect(200);
+
+      expect(response.text).toContain('Interrupt Count');
+      expect(response.text).toContain('Interrupt Handling Cycles');
+      expect(response.text).toContain('Interrupt Context Switch Overhead');
+      expect(response.text).toContain('Interrupt CPU Busy Cycles');
+      expect(response.text).toContain('Interrupt CPU Utilization (%)');
+      expect(response.text).toContain('Interrupt Throughput (bytes/cycle)');
+      expect(response.text).toContain('Interrupt Overhead Cycles');
+    });
+
+    test('CSV export includes DMA metrics', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      // Store full result in memory for CSV export
+      const controller = require('../controllers/simulationController');
+      controller.simulationStore.set(simId, mockFullSimulationResult.result);
+
+      const response = await request(app)
+        .get(`/api/export/${simId}/csv`)
+        .expect(200);
+
+      expect(response.text).toContain('DMA Setup Cycles');
+      expect(response.text).toContain('DMA Transfer Cycles');
+      expect(response.text).toContain('DMA CPU Busy Cycles');
+      expect(response.text).toContain('DMA Completion Interrupt Overhead');
+      expect(response.text).toContain('DMA CPU Utilization (%)');
+      expect(response.text).toContain('DMA Throughput (bytes/cycle)');
+      expect(response.text).toContain('DMA Overhead Cycles');
+    });
+
+    test('CSV export includes Comparison metrics', async () => {
+      const config = { workload: { request_count: 100, pattern: 'sequential', seed: 42 } };
+      const runResponse = await request(app).post('/api/simulation/run').send(config);
+      const simId = runResponse.body.simulation_id;
+
+      // Store full result in memory for CSV export
+      const controller = require('../controllers/simulationController');
+      controller.simulationStore.set(simId, mockFullSimulationResult.result);
+
+      const response = await request(app)
+        .get(`/api/export/${simId}/csv`)
+        .expect(200);
+
+      expect(response.text).toContain('Speedup PIO vs Interrupt');
+      expect(response.text).toContain('Speedup PIO vs DMA');
+      expect(response.text).toContain('Speedup Interrupt vs DMA');
+      expect(response.text).toContain('Best Method');
     });
   });
 });

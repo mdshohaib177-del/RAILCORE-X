@@ -27,6 +27,9 @@ async function runSimulationHandler(req, res) {
 
     simulationStore.set(id, result);
 
+    // Persist full result to disk for retrieval by analytics/export endpoints
+    fileManager.persistSimulation(id, result);
+
     // Add to history store for retrieval
     const historyEntry = {
       id: result.simulation_id,
@@ -216,12 +219,17 @@ async function getAnalyticsHandler(req, res) {
     return res.status(404).json({ error: 'Simulation not found' });
   }
 
-  const stored = historyStore.find(s => s.id === simId);
-  if (!stored && !fileManager.loadHistoricalSimulation(simId)) {
-    return res.status(404).json({ error: 'Simulation not found' });
+  // Check in-memory simulation store first (has full result)
+  let result = simulationStore.get(simId);
+
+  // If not in memory, load full result from persisted file
+  if (!result) {
+    result = fileManager.loadHistoricalSimulation(simId);
   }
 
-  const result = stored || fileManager.loadHistoricalSimulation(simId);
+  if (!result) {
+    return res.status(404).json({ error: 'Simulation not found' });
+  }
 
   const analytics = {
     id: simId,
@@ -255,11 +263,66 @@ async function getAnalyticsHandler(req, res) {
       page_replacements: result.vm_stats?.page_replacements || 0
     },
     io_analysis: {
-      pio_operations: result.io_stats?.pio?.total_polling_ops || 0,
-      interrupt_operations: result.io_stats?.interrupt?.interrupt_count || 0,
-      dma_operations: result.io_stats?.dma?.dma_transfers || 0,
-      total_data_transferred: result.io_stats?.pio?.data_transferred || 0,
-      cpu_utilization: result.io_stats?.pio?.cpu_utilization || 0
+      pio: {
+        total_polling_ops: result.io_stats?.pio?.total_polling_ops || 0,
+        cpu_polling_cycles: result.io_stats?.pio?.cpu_polling_cycles || 0,
+        cpu_busy_cycles: result.io_stats?.pio?.cpu_busy_cycles || 0,
+        device_waiting_cycles: result.io_stats?.pio?.device_waiting_cycles || 0,
+        transfer_cycles: result.io_stats?.pio?.transfer_cycles || 0,
+        total_elapsed_cycles: result.io_stats?.pio?.total_elapsed_cycles || 0,
+        data_transferred: result.io_stats?.pio?.data_transferred || 0,
+        cpu_utilization: result.io_stats?.pio?.cpu_utilization || 0,
+        throughput: result.io_stats?.pio?.throughput || 0,
+        overhead_cycles: result.io_stats?.pio?.overhead_cycles || 0,
+        overhead_ratio: result.io_stats?.pio?.total_elapsed_cycles ?
+          (result.io_stats.pio.overhead_cycles / result.io_stats.pio.total_elapsed_cycles) : 0
+      },
+      interrupt: {
+        interrupt_count: result.io_stats?.interrupt?.interrupt_count || 0,
+        interrupt_handling_cycles: result.io_stats?.interrupt?.interrupt_handling_cycles || 0,
+        context_switch_overhead: result.io_stats?.interrupt?.context_switch_overhead || 0,
+        cpu_busy_cycles: result.io_stats?.interrupt?.cpu_busy_cycles || 0,
+        device_waiting_cycles: result.io_stats?.interrupt?.device_waiting_cycles || 0,
+        transfer_cycles: result.io_stats?.interrupt?.transfer_cycles || 0,
+        total_elapsed_cycles: result.io_stats?.interrupt?.total_elapsed_cycles || 0,
+        data_transferred: result.io_stats?.interrupt?.data_transferred || 0,
+        cpu_utilization: result.io_stats?.interrupt?.cpu_utilization || 0,
+        throughput: result.io_stats?.interrupt?.throughput || 0,
+        overhead_cycles: result.io_stats?.interrupt?.overhead_cycles || 0,
+        overhead_ratio: result.io_stats?.interrupt?.total_elapsed_cycles ?
+          (result.io_stats.interrupt.overhead_cycles / result.io_stats.interrupt.total_elapsed_cycles) : 0
+      },
+      dma: {
+        dma_setup_cycles: result.io_stats?.dma?.dma_setup_cycles || 0,
+        dma_transfer_cycles: result.io_stats?.dma?.dma_transfer_cycles || 0,
+        cpu_busy_cycles: result.io_stats?.dma?.cpu_busy_cycles || 0,
+        completion_interrupt_overhead: result.io_stats?.dma?.completion_interrupt_overhead || 0,
+        total_elapsed_cycles: result.io_stats?.dma?.total_elapsed_cycles || 0,
+        data_transferred: result.io_stats?.dma?.data_transferred || 0,
+        cpu_utilization: result.io_stats?.dma?.cpu_utilization || 0,
+        throughput: result.io_stats?.dma?.throughput || 0,
+        overhead_cycles: result.io_stats?.dma?.overhead_cycles || 0,
+        overhead_ratio: result.io_stats?.dma?.total_elapsed_cycles ?
+          (result.io_stats.dma.overhead_cycles / result.io_stats.dma.total_elapsed_cycles) : 0
+      },
+      comparison: {
+        pio_vs_interrupt_speedup: result.io_stats?.comparison?.pio_vs_interrupt_speedup || 0,
+        pio_vs_dma_speedup: result.io_stats?.comparison?.pio_vs_dma_speedup || 0,
+        interrupt_vs_dma_speedup: result.io_stats?.comparison?.interrupt_vs_dma_speedup || 0,
+        best_method: result.io_stats?.comparison?.best_method || '—'
+      },
+      ieee754_stats: {
+        calculations: result.ieee754_stats?.calculations || 0,
+        precision_errors: result.ieee754_stats?.precision_errors || 0,
+        precision_loss: result.ieee754_stats?.precision_loss || 0,
+        binary32_ops: result.ieee754_stats?.binary32_ops || 0,
+        binary64_ops: result.ieee754_stats?.binary64_ops || 0,
+        single_to_double_conversions: result.ieee754_stats?.single_to_double_conversions || 0,
+        double_to_single_conversions: result.ieee754_stats?.double_to_single_conversions || 0,
+        binary32_representations: result.ieee754_stats?.binary32_representations || [],
+        binary64_representations: result.ieee754_stats?.binary64_representations || [],
+        precision_comparisons: result.ieee754_stats?.precision_comparisons || []
+      }
     },
     performance_summary: {
       total_cycles: result.summary?.total_cycles || 0,
@@ -344,15 +407,52 @@ async function exportCsvHandler(req, res) {
     rows.push(['Hit Ratio', (result.cache_stats?.l3?.hit_ratio || 0).toFixed(4)]);
     rows.push(['']);
 
-    rows.push(['VM Stats', '']);
+    rows.push(['Virtual Memory', '']);
     rows.push(['TLB Hits', result.vm_stats?.tlb_hits || 0]);
     rows.push(['TLB Misses', result.vm_stats?.tlb_misses || 0]);
     rows.push(['Page Faults', result.vm_stats?.page_faults || 0]);
+    rows.push(['Page Replacements', result.vm_stats?.page_replacements || 0]);
     rows.push(['TLB Hit Ratio', (result.vm_stats?.tlb_hit_ratio || 0).toFixed(4)]);
     rows.push(['']);
 
     rows.push(['Performance', '']);
     rows.push(['AMAT', result.cache_stats?.amat || 0]);
+
+    rows.push(['I/O Comparison', '']);
+    rows.push(['PIO Total Polling Ops', result.io_stats?.pio?.total_polling_ops || 0]);
+    rows.push(['PIO CPU Polling Cycles', result.io_stats?.pio?.cpu_polling_cycles || 0]);
+    rows.push(['PIO CPU Busy Cycles', result.io_stats?.pio?.cpu_busy_cycles || 0]);
+    rows.push(['PIO CPU Utilization (%)', (result.io_stats?.pio?.cpu_utilization || 0).toFixed(2)]);
+    rows.push(['PIO Throughput (bytes/cycle)', (result.io_stats?.pio?.throughput || 0).toFixed(4)]);
+    rows.push(['PIO Overhead Cycles', result.io_stats?.pio?.overhead_cycles || 0]);
+    rows.push(['Interrupt Count', result.io_stats?.interrupt?.interrupt_count || 0]);
+    rows.push(['Interrupt Handling Cycles', result.io_stats?.interrupt?.interrupt_handling_cycles || 0]);
+    rows.push(['Interrupt Context Switch Overhead', result.io_stats?.interrupt?.context_switch_overhead || 0]);
+    rows.push(['Interrupt CPU Busy Cycles', result.io_stats?.interrupt?.cpu_busy_cycles || 0]);
+    rows.push(['Interrupt CPU Utilization (%)', (result.io_stats?.interrupt?.cpu_utilization || 0).toFixed(2)]);
+    rows.push(['Interrupt Throughput (bytes/cycle)', (result.io_stats?.interrupt?.throughput || 0).toFixed(4)]);
+    rows.push(['Interrupt Overhead Cycles', result.io_stats?.interrupt?.overhead_cycles || 0]);
+    rows.push(['DMA Setup Cycles', result.io_stats?.dma?.dma_setup_cycles || 0]);
+    rows.push(['DMA Transfer Cycles', result.io_stats?.dma?.dma_transfer_cycles || 0]);
+    rows.push(['DMA CPU Busy Cycles', result.io_stats?.dma?.cpu_busy_cycles || 0]);
+    rows.push(['DMA Completion Interrupt Overhead', result.io_stats?.dma?.completion_interrupt_overhead || 0]);
+    rows.push(['DMA CPU Utilization (%)', (result.io_stats?.dma?.cpu_utilization || 0).toFixed(2)]);
+    rows.push(['DMA Throughput (bytes/cycle)', (result.io_stats?.dma?.throughput || 0).toFixed(4)]);
+    rows.push(['DMA Overhead Cycles', result.io_stats?.dma?.overhead_cycles || 0]);
+    rows.push(['Speedup PIO vs Interrupt', (result.io_stats?.comparison?.pio_vs_interrupt_speedup || 0).toFixed(2)]);
+    rows.push(['Speedup PIO vs DMA', (result.io_stats?.comparison?.pio_vs_dma_speedup || 0).toFixed(2)]);
+    rows.push(['Speedup Interrupt vs DMA', (result.io_stats?.comparison?.interrupt_vs_dma_speedup || 0).toFixed(2)]);
+    rows.push(['Best Method', result.io_stats?.comparison?.best_method || '—']);
+  rows.push(['IEEE 754 Calculations', result.ieee754_stats?.calculations || 0]);
+  rows.push(['IEEE 754 Precision Errors', result.ieee754_stats?.precision_errors || 0]);
+  rows.push(['IEEE 754 Binary32 Ops', result.ieee754_stats?.binary32_ops || 0]);
+  rows.push(['IEEE 754 Binary64 Ops', result.ieee754_stats?.binary64_ops || 0]);
+  rows.push(['IEEE 754 Single-to-Double Conversions', result.ieee754_stats?.single_to_double_conversions || 0]);
+  rows.push(['IEEE 754 Double-to-Single Conversions', result.ieee754_stats?.double_to_single_conversions || 0]);
+  rows.push(['IEEE 754 Precision Loss', (result.ieee754_stats?.precision_loss || 0).toFixed(4)]);
+  rows.push(['IEEE 754 Binary32 Representations', result.ieee754_stats?.binary32_representations?.length || 0]);
+  rows.push(['IEEE 754 Binary64 Representations', result.ieee754_stats?.binary64_representations?.length || 0]);
+  rows.push(['IEEE 754 Precision Comparisons', result.ieee754_stats?.precision_comparisons?.length || 0]);
 
     const csvContent = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
     res.setHeader('Content-Type', 'text/csv');
@@ -391,23 +491,232 @@ async function exportCsvHandler(req, res) {
   rows.push(['Hit Ratio', (result.cache_stats?.l2?.hit_ratio || 0).toFixed(4)]);
   rows.push(['']);
 
+  rows.push(['L3 Cache', '']);
+  rows.push(['Accesses', result.cache_stats?.l3?.accesses || 0]);
+  rows.push(['Hits', result.cache_stats?.l3?.hits || 0]);
+  rows.push(['Misses', result.cache_stats?.l3?.misses || 0]);
+  rows.push(['Hit Ratio', (result.cache_stats?.l3?.hit_ratio || 0).toFixed(4)]);
+  rows.push(['']);
+
   rows.push(['Virtual Memory', '']);
   rows.push(['TLB Hits', result.vm_stats?.tlb_hits || 0]);
   rows.push(['TLB Misses', result.vm_stats?.tlb_misses || 0]);
   rows.push(['Page Faults', result.vm_stats?.page_faults || 0]);
+  rows.push(['Page Replacements', result.vm_stats?.page_replacements || 0]);
   rows.push(['TLB Hit Ratio', (result.vm_stats?.tlb_hit_ratio || 0).toFixed(4)]);
   rows.push(['']);
 
-  rows.push(['I/O Comparison', '']);
-  rows.push(['PIO Operations', result.io_stats?.pio?.total_polling_ops || 0]);
-  rows.push(['Interrupt Count', result.io_stats?.interrupt?.interrupt_count || 0]);
-  rows.push(['DMA Transfers', result.io_stats?.dma?.dma_transfers || 0]);
+  rows.push(['Performance', '']);
+  rows.push(['AMAT', result.cache_stats?.amat || 0]);
 
-  const csvContent = rows.map(r => r.join(',')).join('\n');
+  rows.push(['I/O Comparison', '']);
+  rows.push(['PIO Total Polling Ops', result.io_stats?.pio?.total_polling_ops || 0]);
+  rows.push(['PIO CPU Polling Cycles', result.io_stats?.pio?.cpu_polling_cycles || 0]);
+  rows.push(['PIO CPU Busy Cycles', result.io_stats?.pio?.cpu_busy_cycles || 0]);
+  rows.push(['PIO Device Waiting Cycles', result.io_stats?.pio?.device_waiting_cycles || 0]);
+  rows.push(['PIO Transfer Cycles', result.io_stats?.pio?.transfer_cycles || 0]);
+  rows.push(['PIO Total Elapsed Cycles', result.io_stats?.pio?.total_elapsed_cycles || 0]);
+  rows.push(['PIO Data Transferred', result.io_stats?.pio?.data_transferred || 0]);
+  rows.push(['PIO CPU Utilization (%)', (result.io_stats?.pio?.cpu_utilization || 0).toFixed(2)]);
+  rows.push(['PIO Throughput (bytes/cycle)', (result.io_stats?.pio?.throughput || 0).toFixed(4)]);
+  rows.push(['PIO Overhead Cycles', result.io_stats?.pio?.overhead_cycles || 0]);
+  rows.push(['Interrupt Count', result.io_stats?.interrupt?.interrupt_count || 0]);
+  rows.push(['Interrupt Handling Cycles', result.io_stats?.interrupt?.interrupt_handling_cycles || 0]);
+  rows.push(['Interrupt Context Switch Overhead', result.io_stats?.interrupt?.context_switch_overhead || 0]);
+  rows.push(['Interrupt CPU Busy Cycles', result.io_stats?.interrupt?.cpu_busy_cycles || 0]);
+  rows.push(['Interrupt Device Waiting Cycles', result.io_stats?.interrupt?.device_waiting_cycles || 0]);
+  rows.push(['Interrupt Transfer Cycles', result.io_stats?.interrupt?.transfer_cycles || 0]);
+  rows.push(['Interrupt Total Elapsed Cycles', result.io_stats?.interrupt?.total_elapsed_cycles || 0]);
+  rows.push(['Interrupt Data Transferred', result.io_stats?.interrupt?.data_transferred || 0]);
+  rows.push(['Interrupt CPU Utilization (%)', (result.io_stats?.interrupt?.cpu_utilization || 0).toFixed(2)]);
+  rows.push(['Interrupt Throughput (bytes/cycle)', (result.io_stats?.interrupt?.throughput || 0).toFixed(4)]);
+  rows.push(['Interrupt Overhead Cycles', result.io_stats?.interrupt?.overhead_cycles || 0]);
+  rows.push(['DMA Setup Cycles', result.io_stats?.dma?.dma_setup_cycles || 0]);
+  rows.push(['DMA Transfer Cycles', result.io_stats?.dma?.dma_transfer_cycles || 0]);
+  rows.push(['DMA CPU Busy Cycles', result.io_stats?.dma?.cpu_busy_cycles || 0]);
+  rows.push(['DMA Completion Interrupt Overhead', result.io_stats?.dma?.completion_interrupt_overhead || 0]);
+  rows.push(['DMA Total Elapsed Cycles', result.io_stats?.dma?.total_elapsed_cycles || 0]);
+  rows.push(['DMA Data Transferred', result.io_stats?.dma?.data_transferred || 0]);
+  rows.push(['DMA CPU Utilization (%)', (result.io_stats?.dma?.cpu_utilization || 0).toFixed(2)]);
+  rows.push(['DMA Throughput (bytes/cycle)', (result.io_stats?.dma?.throughput || 0).toFixed(4)]);
+  rows.push(['DMA Overhead Cycles', result.io_stats?.dma?.overhead_cycles || 0]);
+  rows.push(['Speedup PIO vs Interrupt', (result.io_stats?.comparison?.pio_vs_interrupt_speedup || 0).toFixed(2)]);
+  rows.push(['Speedup PIO vs DMA', (result.io_stats?.comparison?.pio_vs_dma_speedup || 0).toFixed(2)]);
+  rows.push(['Speedup Interrupt vs DMA', (result.io_stats?.comparison?.interrupt_vs_dma_speedup || 0).toFixed(2)]);
+  rows.push(['Best Method', result.io_stats?.comparison?.best_method || '—']);
+  rows.push(['IEEE 754 Calculations', result.ieee754_stats?.calculations || 0]);
+  rows.push(['IEEE 754 Precision Errors', result.ieee754_stats?.precision_errors || 0]);
+  rows.push(['IEEE 754 Binary32 Ops', result.ieee754_stats?.binary32_ops || 0]);
+  rows.push(['IEEE 754 Binary64 Ops', result.ieee754_stats?.binary64_ops || 0]);
+  rows.push(['IEEE 754 Single-to-Double Conversions', result.ieee754_stats?.single_to_double_conversions || 0]);
+  rows.push(['IEEE 754 Double-to-Single Conversions', result.ieee754_stats?.double_to_single_conversions || 0]);
+  rows.push(['IEEE 754 Precision Loss', (result.ieee754_stats?.precision_loss || 0).toFixed(4)]);
+  rows.push(['IEEE 754 Binary32 Representations', result.ieee754_stats?.binary32_representations?.length || 0]);
+  rows.push(['IEEE 754 Binary64 Representations', result.ieee754_stats?.binary64_representations?.length || 0]);
+  rows.push(['IEEE 754 Precision Comparisons', result.ieee754_stats?.precision_comparisons?.length || 0]);
+
+  const csvContent = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
 
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', `attachment; filename="${simId}.csv"`);
   return res.send(csvContent);
+}
+
+async function decomposeHandler(req, res) {
+  try {
+    const { value, type } = req.body;
+    if (value === undefined || value === null) {
+      return res.status(400).json({ error: 'Value is required' });
+    }
+
+    // Run a minimal simulation to get IEEE754 data
+    const config = {
+      workload: { request_count: 1, pattern: 'sequential', seed: 42 },
+      io: { dma_enabled: true, interrupt_latency_cycles: 4, dma_bandwidth_bytes: 1000000000, programmed_io_cycles_per_byte: 1, device_latency_cycles: 10, interrupt_vector_base: 128 },
+      cache: { l1_size: 32768, l1_block_size: 64, l1_associativity: 4, l1_replacement: 'LRU', l2_size: 524288, l2_block_size: 64, l2_associativity: 8, l2_replacement: 'LRU', l3_size: 8388608, l3_block_size: 64, l3_associativity: 16, l3_replacement: 'FIFO' },
+      memory: { page_size: 4096, physical_memory_mb: 4096, swap_size_mb: 2048, tlb_size: 64, tlb_replacement: 'LRU', page_replacement: 'LRU' }
+    };
+
+    // Set the value as fare_base to trigger IEEE754 computation
+    config.workload.fare_base = parseFloat(value);
+    if (type === 'double') config.workload.fare_base = parseFloat(value) * 2;
+
+    const { id, result } = await runSimulationWithArgs(config);
+    const ieee754 = result.ieee754_stats || {};
+
+    let binaryRepr, classification;
+    if (type === 'single') {
+      binaryRepr = ieee754.binary32_representations?.[0] || '—';
+      classification = ieee754.comparison?.best_method || '—';
+    } else {
+      binaryRepr = ieee754.binary64_representations?.[0] || '—';
+      classification = '—';
+    }
+
+    res.json({
+      binary: binaryRepr,
+      classification,
+      calculations: ieee754.calculations || 0,
+      precisionErrors: ieee754.precision_errors || 0,
+      binary32Ops: ieee754.binary32_ops || 0,
+      binary64Ops: ieee754.binary64_ops || 0,
+      singleToDoubleConversions: ieee754.single_to_double_conversions || 0,
+      doubleToSingleConversions: ieee754.double_to_single_conversions || 0
+    });
+  } catch (error) {
+    console.error('Decompose error:', error);
+    res.status(500).json({ error: 'Decomposition failed' });
+  }
+}
+
+async function classifyHandler(req, res) {
+  try {
+    const { value, type } = req.body;
+    if (value === undefined || value === null) {
+      return res.status(400).json({ error: 'Value is required' });
+    }
+
+    const config = {
+      workload: { request_count: 1, pattern: 'sequential', seed: 42 },
+      io: { dma_enabled: true, interrupt_latency_cycles: 4, dma_bandwidth_bytes: 1000000000, programmed_io_cycles_per_byte: 1, device_latency_cycles: 10, interrupt_vector_base: 128 },
+      cache: { l1_size: 32768, l1_block_size: 64, l1_associativity: 4, l1_replacement: 'LRU', l2_size: 524288, l2_block_size: 64, l2_associativity: 8, l2_replacement: 'LRU', l3_size: 8388608, l3_block_size: 64, l3_associativity: 16, l3_replacement: 'FIFO' },
+      memory: { page_size: 4096, physical_memory_mb: 4096, swap_size_mb: 2048, tlb_size: 64, tlb_replacement: 'LRU', page_replacement: 'LRU' }
+    };
+
+    config.workload.fare_base = parseFloat(value);
+    if (type === 'double') config.workload.fare_base = parseFloat(value) * 2;
+
+    const { id, result } = await runSimulationWithArgs(config);
+    const ieee754 = result.ieee754_stats || {};
+    const classification = ieee754.classification || ieee754.comparison?.best_method || '—';
+
+    res.json({ classification });
+  } catch (error) {
+    console.error('Classify error:', error);
+    res.status(500).json({ error: 'Classification failed' });
+  }
+}
+
+async function precisionCompareHandler(req, res) {
+  try {
+    const { reference, single, double: doubleVal, type } = req.body;
+    if (reference === undefined || single === undefined || doubleVal === undefined) {
+      return res.status(400).json({ error: 'All values are required' });
+    }
+
+    const config = {
+      workload: { request_count: 1, pattern: 'sequential', seed: 42 },
+      io: { dma_enabled: true, interrupt_latency_cycles: 4, dma_bandwidth_bytes: 1000000000, programmed_io_cycles_per_byte: 1, device_latency_cycles: 10, interrupt_vector_base: 128 },
+      cache: { l1_size: 32768, l1_block_size: 64, l1_associativity: 4, l1_replacement: 'LRU', l2_size: 524288, l2_block_size: 64, l2_associativity: 8, l2_replacement: 'LRU', l3_size: 8388608, l3_block_size: 64, l3_associativity: 16, l3_replacement: 'FIFO' },
+      memory: { page_size: 4096, physical_memory_mb: 4096, swap_size_mb: 2048, tlb_size: 64, tlb_replacement: 'LRU', page_replacement: 'LRU' }
+    };
+
+    config.workload.fare_base = parseFloat(reference);
+    if (type === 'double') config.workload.fare_base = parseFloat(reference) * 2;
+
+    const { id, result } = await runSimulationWithArgs(config);
+
+    const comparisons = result.ieee754_stats?.precision_comparisons || [];
+    const cmp = comparisons[0] || {
+      reference_value: parseFloat(reference),
+      single_value: parseFloat(single),
+      double_value: parseFloat(doubleVal),
+      single_reconstruction: parseFloat(single),
+      has_precision_loss: false,
+      representation_error: 0
+    };
+
+    res.json({
+      reference: cmp.reference_value,
+      single: cmp.single_value,
+      double: cmp.double_value,
+      reconstruction: cmp.single_reconstruction,
+      hasPrecisionLoss: cmp.has_precision_loss,
+      representationError: cmp.representation_error
+    });
+  } catch (error) {
+    console.error('Precision compare error:', error);
+    res.status(500).json({ error: 'Precision comparison failed' });
+  }
+}
+
+async function convertHandler(req, res) {
+  try {
+    const { value, type } = req.body;
+    if (value === undefined || value === null) {
+      return res.status(400).json({ error: 'Value is required' });
+    }
+
+    const config = {
+      workload: { request_count: 1, pattern: 'sequential', seed: 42 },
+      io: { dma_enabled: true, interrupt_latency_cycles: 4, dma_bandwidth_bytes: 1000000000, programmed_io_cycles_per_byte: 1, device_latency_cycles: 10, interrupt_vector_base: 128 },
+      cache: { l1_size: 32768, l1_block_size: 64, l1_associativity: 4, l1_replacement: 'LRU', l2_size: 524288, l2_block_size: 64, l2_associativity: 8, l2_replacement: 'LRU', l3_size: 8388608, l3_block_size: 64, l3_associativity: 16, l3_replacement: 'FIFO' },
+      memory: { page_size: 4096, physical_memory_mb: 4096, swap_size_mb: 2048, tlb_size: 64, tlb_replacement: 'LRU', page_replacement: 'LRU' }
+    };
+
+    config.workload.fare_base = parseFloat(value);
+
+    const { id, result } = await runSimulationWithArgs(config);
+
+    const ieee754 = result.ieee754_stats || {};
+    const binary32 = ieee754.binary32_representations?.[0] || '—';
+    const binary64 = ieee754.binary64_representations?.[0] || '—';
+    const classification = ieee754.classification || ieee754.comparison?.best_method || '—';
+
+    let resultBinary, resultClassification;
+    if (type === 'single-to-double') {
+      resultBinary = binary64;
+      resultClassification = classification;
+    } else {
+      resultBinary = binary32;
+      resultClassification = classification;
+    }
+
+    res.json({ binary: resultBinary, classification: resultClassification });
+  } catch (error) {
+    console.error('Convert error:', error);
+    res.status(500).json({ error: 'Conversion failed' });
+  }
 }
 
 function buildFullConfig(input) {
@@ -415,6 +724,7 @@ function buildFullConfig(input) {
 
   config.cache = config.cache || {};
   config.memory = config.memory || {};
+  config.io = config.io || {};
   config.workload = config.workload || {};
 
   if (!config.cache.l1_size) config.cache.l1_size = 32768;
@@ -437,6 +747,13 @@ function buildFullConfig(input) {
   if (!config.memory.tlb_replacement) config.memory.tlb_replacement = 'LRU';
   if (!config.memory.page_replacement) config.memory.page_replacement = 'LRU';
 
+  if (!config.io.dma_enabled) config.io.dma_enabled = true;
+  if (!config.io.interrupt_latency_cycles) config.io.interrupt_latency_cycles = 4;
+  if (!config.io.dma_bandwidth_bytes) config.io.dma_bandwidth_bytes = 1000000000;
+  if (!config.io.programmed_io_cycles_per_byte) config.io.programmed_io_cycles_per_byte = 1;
+  if (!config.io.device_latency_cycles) config.io.device_latency_cycles = 10;
+  if (!config.io.interrupt_vector_base) config.io.interrupt_vector_base = 128;
+
   if (!config.workload.request_count) config.workload.request_count = 100;
   if (!config.workload.pattern) config.workload.pattern = 'sequential';
   if (!config.workload.seed) config.workload.seed = 42;
@@ -453,6 +770,10 @@ module.exports = {
   getSimulationStatusHandler,
   getHistoryHandler,
   compareHandler,
+  decomposeHandler,
+  classifyHandler,
+  precisionCompareHandler,
+  convertHandler,
   getAnalyticsHandler,
   exportJsonHandler,
   exportCsvHandler,
