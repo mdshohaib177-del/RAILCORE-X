@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -14,7 +14,8 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
-  RefreshCw
+  RefreshCw,
+  BarChart3,
 } from 'lucide-react';
 import simulationApi from '../api/simulation.api';
 
@@ -111,6 +112,7 @@ function IOInterface() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [expandedWorkloads, setExpandedWorkloads] = useState(false);
+  const [configExpanded, setConfigExpanded] = useState(true);
 
   const updateConfig = (key, value) => {
     setConfig(previous => ({ ...previous, [key]: value }));
@@ -190,22 +192,16 @@ function IOInterface() {
 
     try {
       const data = await simulationApi.runSimulation(payload);
-
       if (!data || data.status === 'failed' || data.error) {
         throw new Error(data?.error || 'The simulation engine reported a failure.');
       }
-
       setResult(data);
     } catch (err) {
       const details = err.response?.data?.details;
-
       setError(
         Array.isArray(details)
           ? details.join(', ')
-          : err.response?.data?.message ||
-            err.response?.data?.error ||
-            err.message ||
-            'Unable to run simulation.'
+          : err.response?.data?.message || err.response?.data?.error || err.message || 'Unable to run simulation.'
       );
     } finally {
       setIsRunning(false);
@@ -223,495 +219,474 @@ function IOInterface() {
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
-      className="min-h-screen p-6 lg:p-8"
+      className="min-h-screen pt-20 pb-8 px-6 lg:px-8"
     >
-      <div className="max-w-6xl mx-auto">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 mb-8 text-primary hover:text-cyan-400 transition-colors"
-        >
-          <ArrowLeft size={18} />
-          Back to Dashboard
-        </Link>
-
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
         <div className="mb-8">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 mb-6 text-navy-300 hover:text-cyan-400 transition-colors"
+          >
+            <ArrowLeft size={18} />
+            Back to Dashboard
+          </Link>
+
           <div className="flex items-center gap-3 mb-2">
-            <Server size={30} className="text-cyan-400" />
-            <h1 className="text-3xl font-bold text-primary">I/O Interface</h1>
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+              <Server size={28} className="text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-white">I/O Interface</h1>
+              <p className="text-navy-300">Configure and compare Programmed I/O, Interrupt-Driven I/O, and DMA for railway ticketing workloads</p>
+            </div>
           </div>
-          <p className="text-gray-400">
-            Configure and compare Programmed I/O, Interrupt-Driven I/O, and DMA for railway ticketing workloads.
-          </p>
         </div>
 
-        <section className="bg-secondary/50 rounded-xl border border-primary/20 p-6">
-          <h2 className="text-xl font-semibold text-primary mb-6">I/O Configuration</h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-6">
-            <div className="rounded-xl bg-background/70 border border-primary/20 p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <Cpu size={20} className="text-orange-400" />
-                <h3 className="text-lg font-semibold text-white">Programmed I/O</h3>
-              </div>
-              {PIO_CONFIGS.map(pioConfigItem => (
-                <div key={pioConfigItem.key} className="mb-4">
-                  <label className="block text-sm text-gray-400 mb-1">
-                    {pioConfigItem.name} ({pioConfigItem.unit})
-                  </label>
-                  <input
-                    type="number"
-                    value={pioConfig[pioConfigItem.key]}
-                    onChange={e => updatePioConfig(pioConfigItem.key, parseInt(e.target.value))}
-                    min={pioConfigItem.min}
-                    max={pioConfigItem.max}
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-xl bg-background/70 border border-primary/20 p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <Zap size={20} className="text-yellow-400" />
-                <h3 className="text-lg font-semibold text-white">Interrupt-Driven I/O</h3>
-              </div>
-              {INTERRUPT_CONFIGS.map(intConfigItem => (
-                <div key={intConfigItem.key} className="mb-4">
-                  <label className="block text-sm text-gray-400 mb-1">
-                    {intConfigItem.name} ({intConfigItem.unit})
-                  </label>
-                  <input
-                    type="number"
-                    value={interruptConfig[intConfigItem.key]}
-                    onChange={e => updateInterruptConfig(intConfigItem.key, parseInt(e.target.value))}
-                    min={intConfigItem.min}
-                    max={intConfigItem.max}
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-xl bg-background/70 border border-primary/20 p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <HardDrive size={20} className="text-green-400" />
-                <h3 className="text-lg font-semibold text-white">DMA</h3>
-              </div>
-              {DMA_CONFIGS.map(dmaConfigItem => (
-                <div key={dmaConfigItem.key} className="mb-4">
-                  <label className="block text-sm text-gray-400 mb-1">
-                    {dmaConfigItem.name} ({dmaConfigItem.unit})
-                  </label>
-                  <input
-                    type="number"
-                    value={dmaConfig[dmaConfigItem.key]}
-                    onChange={e => updateDmaConfig(dmaConfigItem.key, parseInt(e.target.value))}
-                    min={dmaConfigItem.min}
-                    max={dmaConfigItem.max}
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  />
-                </div>
-              ))}
-            </div>
+        {/* Configuration Section */}
+        <section className="section card-hover mb-8">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="section-title">
+              <Server size={22} className="text-purple-400" />
+              I/O Configuration
+            </h2>
+            <button
+              onClick={() => setConfigExpanded(!configExpanded)}
+              className="btn-ghost"
+            >
+              {configExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              <span className="hidden sm:inline">{configExpanded ? 'Collapse' : 'Expand'}</span>
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
-            <div className="rounded-xl bg-background/70 border border-primary/20 p-5">
-              <h3 className="text-lg font-semibold text-primary mb-4">Device & Global Settings</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm text-gray-400 mb-1">Device Latency (cycles)</label>
-                  <select
-                    value={config.device_latency_cycles}
-                    onChange={e => updateConfig('device_latency_cycles', parseInt(e.target.value))}
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  >
-                    {DEVICE_LATENCY_OPTIONS.map(opt => (
-                      <option key={opt} value={opt}>{opt} cycles</option>
+          <AnimatePresence>
+            {configExpanded && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.3 }}
+                className="overflow-hidden"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+                  {/* Programmed I/O */}
+                  <div className="rounded-xl bg-navy-900/50 border border-orange-500/30 p-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
+                        <Cpu size={20} className="text-orange-400" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-white">Programmed I/O</h3>
+                    </div>
+                    {PIO_CONFIGS.map(pioConfigItem => (
+                      <div key={pioConfigItem.key} className="mb-4">
+                        <label className="label">{pioConfigItem.name} ({pioConfigItem.unit})</label>
+                        <input
+                          type="number"
+                          value={pioConfig[pioConfigItem.key]}
+                          onChange={e => updatePioConfig(pioConfigItem.key, parseInt(e.target.value))}
+                          min={pioConfigItem.min}
+                          max={pioConfigItem.max}
+                          className="input"
+                        />
+                      </div>
                     ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm text-gray-400 mb-1">Interrupt Latency (cycles)</label>
-                  <input
-                    type="number"
-                    value={config.interrupt_latency_cycles}
-                    onChange={e => updateConfig('interrupt_latency_cycles', parseInt(e.target.value))}
-                    min="1"
-                    max="10000"
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm text-gray-400 mb-1">DMA Bandwidth (bytes/cycle)</label>
-                  <input
-                    type="number"
-                    value={config.dma_bandwidth_bytes}
-                    onChange={e => updateConfig('dma_bandwidth_bytes', parseInt(e.target.value))}
-                    min="1"
-                    max="10000000000"
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm text-gray-400 mb-1">PIO Cycles/Byte</label>
-                  <input
-                    type="number"
-                    value={config.programmed_io_cycles_per_byte}
-                    onChange={e => updateConfig('programmed_io_cycles_per_byte', parseInt(e.target.value))}
-                    min="1"
-                    max="1000"
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm text-gray-400 mb-1">Interrupt Vector Base</label>
-                  <input
-                    type="number"
-                    value={config.interrupt_vector_base}
-                    onChange={e => updateConfig('interrupt_vector_base', parseInt(e.target.value))}
-                    min="0"
-                    max="65535"
-                    className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="dma_enabled"
-                    checked={config.dma_enabled}
-                    onChange={e => updateConfig('dma_enabled', e.target.checked)}
-                    className="w-5 h-5 text-cyan-500 border-primary/30 rounded focus:ring-cyan-500"
-                  />
-                  <label htmlFor="dma_enabled" className="text-gray-300">Enable DMA</label>
-                </div>
-              </div>
-            </div>
+                  </div>
 
-            <div className="rounded-xl bg-background/70 border border-primary/20 p-5 md:col-span-2">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-primary">Railway Workloads</h3>
+                  {/* Interrupt-Driven I/O */}
+                  <div className="rounded-xl bg-navy-900/50 border border-yellow-500/30 p-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="w-10 h-10 rounded-lg bg-yellow-500/20 flex items-center justify-center">
+                        <Zap size={20} className="text-yellow-400" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-white">Interrupt-Driven I/O</h3>
+                    </div>
+                    {INTERRUPT_CONFIGS.map(intConfigItem => (
+                      <div key={intConfigItem.key} className="mb-4">
+                        <label className="label">{intConfigItem.name} ({intConfigItem.unit})</label>
+                        <input
+                          type="number"
+                          value={interruptConfig[intConfigItem.key]}
+                          onChange={e => updateInterruptConfig(intConfigItem.key, parseInt(e.target.value))}
+                          min={intConfigItem.min}
+                          max={intConfigItem.max}
+                          className="input"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* DMA */}
+                  <div className="rounded-xl bg-navy-900/50 border border-green-500/30 p-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center">
+                        <HardDrive size={20} className="text-green-400" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-white">DMA</h3>
+                    </div>
+                    {DMA_CONFIGS.map(dmaConfigItem => (
+                      <div key={dmaConfigItem.key} className="mb-4">
+                        <label className="label">{dmaConfigItem.name} ({dmaConfigItem.unit})</label>
+                        <input
+                          type="number"
+                          value={dmaConfig[dmaConfigItem.key]}
+                          onChange={e => updateDmaConfig(dmaConfigItem.key, parseInt(e.target.value))}
+                          min={dmaConfigItem.min}
+                          max={dmaConfigItem.max}
+                          className="input"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+                  {/* Device & Global Settings */}
+                  <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-5">
+                    <h3 className="section-title mb-4">Device & Global Settings</h3>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="label">Device Latency (cycles)</label>
+                        <select
+                          value={config.device_latency_cycles}
+                          onChange={e => updateConfig('device_latency_cycles', parseInt(e.target.value))}
+                          className="select"
+                        >
+                          {DEVICE_LATENCY_OPTIONS.map(opt => (
+                            <option key={opt} value={opt}>{opt} cycles</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label">Interrupt Latency (cycles)</label>
+                        <input
+                          type="number"
+                          value={config.interrupt_latency_cycles}
+                          onChange={e => updateConfig('interrupt_latency_cycles', parseInt(e.target.value))}
+                          min="1"
+                          max="10000"
+                          className="input"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">DMA Bandwidth (bytes/cycle)</label>
+                        <input
+                          type="number"
+                          value={config.dma_bandwidth_bytes}
+                          onChange={e => updateConfig('dma_bandwidth_bytes', parseInt(e.target.value))}
+                          min="1"
+                          max="10000000000"
+                          className="input"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">PIO Cycles/Byte</label>
+                        <input
+                          type="number"
+                          value={config.programmed_io_cycles_per_byte}
+                          onChange={e => updateConfig('programmed_io_cycles_per_byte', parseInt(e.target.value))}
+                          min="1"
+                          max="1000"
+                          className="input"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Interrupt Vector Base</label>
+                        <input
+                          type="number"
+                          value={config.interrupt_vector_base}
+                          onChange={e => updateConfig('interrupt_vector_base', parseInt(e.target.value))}
+                          min="0"
+                          max="65535"
+                          className="input"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 pt-2 border-t border-navy-700/50">
+                        <input
+                          type="checkbox"
+                          id="dma_enabled"
+                          checked={config.dma_enabled}
+                          onChange={e => updateConfig('dma_enabled', e.target.checked)}
+                          className="w-5 h-5 text-cyan-500 border-navy-600 rounded focus:ring-cyan-500 bg-navy-900"
+                        />
+                        <label htmlFor="dma_enabled" className="text-navy-200">Enable DMA</label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Railway Workloads */}
+                  <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-5 md:col-span-2">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="section-title mb-0">Railway Workloads</h3>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedWorkloads(!expandedWorkloads)}
+                        className="text-sm text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+                      >
+                        {expandedWorkloads ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                        {expandedWorkloads ? 'Hide' : 'Show'} Workloads
+                      </button>
+                    </div>
+                    {expandedWorkloads && (
+                      <div className="space-y-3">
+                        {RAILWAY_WORKLOADS.map((wl, idx) => (
+                          <button
+                            key={wl.name}
+                            type="button"
+                            onClick={() => handleWorkloadSelect(wl)}
+                            className={`w-full text-left p-4 rounded-lg border transition-all ${
+                              workload.selected_workload === wl.name
+                                ? 'border-cyan-500 bg-cyan-500/10'
+                                : 'border-navy-700/50 hover:border-cyan-500/30 hover:bg-navy-850/50'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between">
+                              <div>
+                                <div className="font-semibold text-white">{wl.name}</div>
+                                <div className="text-sm text-navy-400">{wl.description}</div>
+                                <div className="text-xs text-navy-500 mt-1">
+                                  Data: {formatNumber(wl.data_size_bytes)} bytes • Latency: {wl.device_latency_cycles} cycles • Requests: {wl.request_count}
+                                </div>
+                              </div>
+                              <RefreshCw size={18} className="text-cyan-400" />
+                            </div>
+                          </button>
+                        ))}
+                        <div className="pt-2 border-t border-navy-700/50">
+                          <label className="label">Custom Data Size (bytes)</label>
+                          <input
+                            type="number"
+                            value={workload.data_size_bytes}
+                            onChange={e => updateWorkload('data_size_bytes', parseInt(e.target.value))}
+                            min="1"
+                            max="100000000"
+                            className="input"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {!expandedWorkloads && (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-4">
+                          <label className="label">Data Size (bytes)</label>
+                          <input
+                            type="number"
+                            value={workload.data_size_bytes}
+                            onChange={e => updateWorkload('data_size_bytes', parseInt(e.target.value))}
+                            min="1"
+                            max="100000000"
+                            className="input"
+                          />
+                        </div>
+                        <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-4">
+                          <label className="label">Device Latency (cycles)</label>
+                          <select
+                            value={workload.device_latency_cycles}
+                            onChange={e => updateWorkload('device_latency_cycles', parseInt(e.target.value))}
+                            className="select"
+                          >
+                            {DEVICE_LATENCY_OPTIONS.map(opt => (
+                              <option key={opt} value={opt}>{opt} cycles</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-4">
+                          <label className="label">Request Count</label>
+                          <input
+                            type="number"
+                            value={workload.request_count}
+                            onChange={e => updateWorkload('request_count', parseInt(e.target.value))}
+                            min="1"
+                            max="1000"
+                            className="input"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setExpandedWorkloads(!expandedWorkloads)}
-                  className="text-sm text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+                  onClick={handleRunSimulation}
+                  disabled={isRunning}
+                  className="btn-primary w-full sm:w-auto"
                 >
-                  {expandedWorkloads ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  {expandedWorkloads ? 'Hide' : 'Show'} Workloads
+                  {isRunning ? (
+                    <>
+                      <Loader2 size={19} className="animate-spin" />
+                      Running Simulation...
+                    </>
+                  ) : (
+                    <>
+                      <Play size={19} />
+                      Run Simulation
+                    </>
+                  )}
                 </button>
-              </div>
-              {expandedWorkloads && (
-                <div className="space-y-3">
-                  {RAILWAY_WORKLOADS.map((wl, idx) => (
-                    <button
-                      key={wl.name}
-                      type="button"
-                      onClick={() => handleWorkloadSelect(wl)}
-                      className={`w-full text-left p-4 rounded-lg border transition-all ${
-                        workload.selected_workload === wl.name
-                          ? 'border-cyan-500 bg-cyan-500/10'
-                          : 'border-primary/20 hover:border-primary/40'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <div className="font-semibold text-white">{wl.name}</div>
-                          <div className="text-sm text-gray-400">{wl.description}</div>
-                          <div className="text-xs text-gray-500 mt-1">
-                            Data: {formatNumber(wl.data_size_bytes)} bytes • Latency: {wl.device_latency_cycles} cycles • Requests: {wl.request_count}
-                          </div>
-                        </div>
-                        <RefreshCw size={18} className="text-cyan-400" />
-                      </div>
-                    </button>
-                  ))}
-                  <div className="pt-2 border-t border-primary/20">
-                    <label className="block text-sm text-gray-400 mb-1">Custom Data Size (bytes)</label>
-                    <input
-                      type="number"
-                      value={workload.data_size_bytes}
-                      onChange={e => updateWorkload('data_size_bytes', parseInt(e.target.value))}
-                      min="1"
-                      max="100000000"
-                      className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                    />
-                  </div>
-                </div>
-              )}
-              {!expandedWorkloads && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="rounded-xl bg-background/70 border border-primary/20 p-4">
-                    <label className="block text-sm text-gray-400 mb-1">Data Size (bytes)</label>
-                    <input
-                      type="number"
-                      value={workload.data_size_bytes}
-                      onChange={e => updateWorkload('data_size_bytes', parseInt(e.target.value))}
-                      min="1"
-                      max="100000000"
-                      className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                    />
-                  </div>
-                  <div className="rounded-xl bg-background/70 border border-primary/20 p-4">
-                    <label className="block text-sm text-gray-400 mb-1">Device Latency (cycles)</label>
-                    <select
-                      value={workload.device_latency_cycles}
-                      onChange={e => updateWorkload('device_latency_cycles', parseInt(e.target.value))}
-                      className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                    >
-                      {DEVICE_LATENCY_OPTIONS.map(opt => (
-                        <option key={opt} value={opt}>{opt} cycles</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="rounded-xl bg-background/70 border border-primary/20 p-4">
-                    <label className="block text-sm text-gray-400 mb-1">Request Count</label>
-                    <input
-                      type="number"
-                      value={workload.request_count}
-                      onChange={e => updateWorkload('request_count', parseInt(e.target.value))}
-                      min="1"
-                      max="1000"
-                      className="w-full bg-background border border-primary/30 rounded-lg px-4 py-2 text-primary"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleRunSimulation}
-            disabled={isRunning}
-            className="mt-7 inline-flex items-center justify-center gap-3 px-7 py-3 rounded-lg bg-gradient-to-r from-primary to-cyan-500 text-white font-semibold hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-          >
-            {isRunning ? (
-              <>
-                <Loader2 size={19} className="animate-spin" />
-                Running Simulation...
-              </>
-            ) : (
-              <>
-                <Play size={19} />
-                Run Simulation
-              </>
+              </motion.div>
             )}
-          </button>
+          </AnimatePresence>
         </section>
 
+        {/* Error Display */}
         {error && (
-          <div className="mt-6 p-5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-300 flex gap-3">
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-8 p-5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-300 flex gap-3"
+          >
             <AlertCircle size={22} className="shrink-0" />
             <div>
               <h3 className="font-semibold">Simulation Error</h3>
               <p className="text-sm mt-1">{error}</p>
             </div>
-          </div>
+          </motion.div>
         )}
 
+        {/* Results */}
         {result && (
-          <section className="mt-8">
-            <div className="flex items-center gap-3 mb-5">
-              <Activity size={24} className="text-emerald-400" />
+          <motion.section
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                <Activity size={24} className="text-emerald-400" />
+              </div>
               <h2 className="text-2xl font-bold text-white">Simulation Results</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
-              <div className="bg-secondary/50 border border-orange-500/20 rounded-xl p-5">
+              {/* Programmed I/O */}
+              <div className="section card-hover">
                 <div className="flex items-center gap-2 mb-5">
-                  <Cpu size={20} className="text-orange-400" />
+                  <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center">
+                    <Cpu size={20} className="text-orange-400" />
+                  </div>
                   <h3 className="text-lg font-semibold text-white">Programmed I/O</h3>
                 </div>
                 <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Total Polling Ops</span>
-                    <span className="font-mono text-orange-400">{formatNumber(pio.total_polling_ops)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">CPU Polling Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(pio.cpu_polling_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">CPU Busy Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(pio.cpu_busy_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Device Waiting Cycles</span>
-                    <span className="font-mono text-gray-400">{formatCycles(pio.device_waiting_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Transfer Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(pio.transfer_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Total Elapsed Cycles</span>
-                    <span className="font-mono text-white font-semibold">{formatCycles(pio.total_elapsed_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Data Transferred</span>
-                    <span className="font-mono text-white">{formatNumber(pio.data_transferred)} bytes</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">CPU Utilization</span>
-                    <span className="font-mono text-emerald-400">{formatRatio(pio.cpu_utilization)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Throughput</span>
-                    <span className="font-mono text-blue-400">{formatThroughput(pio.throughput)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Overhead Cycles</span>
-                    <span className="font-mono text-yellow-400">{formatCycles(pio.overhead_cycles)}</span>
-                  </div>
+                  <div className="flex justify-between"><span className="text-navy-300">Total Polling Ops</span><span className="font-mono text-orange-400">{formatNumber(pio.total_polling_ops)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">CPU Polling Cycles</span><span className="font-mono text-white">{formatCycles(pio.cpu_polling_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">CPU Busy Cycles</span><span className="font-mono text-white">{formatCycles(pio.cpu_busy_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Device Waiting Cycles</span><span className="font-mono text-navy-400">{formatCycles(pio.device_waiting_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Transfer Cycles</span><span className="font-mono text-white">{formatCycles(pio.transfer_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Total Elapsed Cycles</span><span className="font-mono text-white font-semibold">{formatCycles(pio.total_elapsed_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Data Transferred</span><span className="font-mono text-white">{formatNumber(pio.data_transferred)} bytes</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">CPU Utilization</span><span className="font-mono text-emerald-400">{formatRatio(pio.cpu_utilization)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Throughput</span><span className="font-mono text-blue-400">{formatThroughput(pio.throughput)}</span></div>
+                  <div className="flex justify-between pt-2 border-t border-navy-700/50"><span className="text-navy-300">Overhead Cycles</span><span className="font-mono text-yellow-400">{formatCycles(pio.overhead_cycles)}</span></div>
                 </div>
               </div>
 
-              <div className="bg-secondary/50 border border-yellow-500/20 rounded-xl p-5">
+              {/* Interrupt-Driven I/O */}
+              <div className="section card-hover">
                 <div className="flex items-center gap-2 mb-5">
-                  <Zap size={20} className="text-yellow-400" />
+                  <div className="w-10 h-10 rounded-lg bg-yellow-500/20 flex items-center justify-center">
+                    <Zap size={20} className="text-yellow-400" />
+                  </div>
                   <h3 className="text-lg font-semibold text-white">Interrupt-Driven I/O</h3>
                 </div>
                 <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Interrupt Count</span>
-                    <span className="font-mono text-yellow-400">{formatNumber(interrupt.interrupt_count)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Interrupt Handling Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(interrupt.interrupt_handling_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Context Switch Overhead</span>
-                    <span className="font-mono text-white">{formatCycles(interrupt.context_switch_overhead)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">CPU Busy Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(interrupt.cpu_busy_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Device Waiting Cycles</span>
-                    <span className="font-mono text-gray-400">{formatCycles(interrupt.device_waiting_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Transfer Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(interrupt.transfer_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Total Elapsed Cycles</span>
-                    <span className="font-mono text-white font-semibold">{formatCycles(interrupt.total_elapsed_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Data Transferred</span>
-                    <span className="font-mono text-white">{formatNumber(interrupt.data_transferred)} bytes</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">CPU Utilization</span>
-                    <span className="font-mono text-emerald-400">{formatRatio(interrupt.cpu_utilization)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Throughput</span>
-                    <span className="font-mono text-blue-400">{formatThroughput(interrupt.throughput)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Overhead Cycles</span>
-                    <span className="font-mono text-yellow-400">{formatCycles(interrupt.overhead_cycles)}</span>
-                  </div>
+                  <div className="flex justify-between"><span className="text-navy-300">Interrupt Count</span><span className="font-mono text-yellow-400">{formatNumber(interrupt.interrupt_count)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Interrupt Handling Cycles</span><span className="font-mono text-white">{formatCycles(interrupt.interrupt_handling_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Context Switch Overhead</span><span className="font-mono text-white">{formatCycles(interrupt.context_switch_overhead)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">CPU Busy Cycles</span><span className="font-mono text-white">{formatCycles(interrupt.cpu_busy_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Device Waiting Cycles</span><span className="font-mono text-navy-400">{formatCycles(interrupt.device_waiting_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Transfer Cycles</span><span className="font-mono text-white">{formatCycles(interrupt.transfer_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Total Elapsed Cycles</span><span className="font-mono text-white font-semibold">{formatCycles(interrupt.total_elapsed_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Data Transferred</span><span className="font-mono text-white">{formatNumber(interrupt.data_transferred)} bytes</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">CPU Utilization</span><span className="font-mono text-emerald-400">{formatRatio(interrupt.cpu_utilization)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Throughput</span><span className="font-mono text-blue-400">{formatThroughput(interrupt.throughput)}</span></div>
+                  <div className="flex justify-between pt-2 border-t border-navy-700/50"><span className="text-navy-300">Overhead Cycles</span><span className="font-mono text-yellow-400">{formatCycles(interrupt.overhead_cycles)}</span></div>
                 </div>
               </div>
 
-              <div className="bg-secondary/50 border border-green-500/20 rounded-xl p-5">
+              {/* DMA */}
+              <div className="section card-hover">
                 <div className="flex items-center gap-2 mb-5">
-                  <HardDrive size={20} className="text-green-400" />
+                  <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center">
+                    <HardDrive size={20} className="text-green-400" />
+                  </div>
                   <h3 className="text-lg font-semibold text-white">DMA</h3>
                 </div>
                 <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">DMA Setup Cycles</span>
-                    <span className="font-mono text-green-400">{formatCycles(dma.dma_setup_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">DMA Transfer Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(dma.dma_transfer_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">CPU Busy Cycles</span>
-                    <span className="font-mono text-white">{formatCycles(dma.cpu_busy_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Completion Interrupt Overhead</span>
-                    <span className="font-mono text-white">{formatCycles(dma.completion_interrupt_overhead)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Total Elapsed Cycles</span>
-                    <span className="font-mono text-white font-semibold">{formatCycles(dma.total_elapsed_cycles)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Data Transferred</span>
-                    <span className="font-mono text-white">{formatNumber(dma.data_transferred)} bytes</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">CPU Utilization</span>
-                    <span className="font-mono text-emerald-400">{formatRatio(dma.cpu_utilization)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Throughput</span>
-                    <span className="font-mono text-blue-400">{formatThroughput(dma.throughput)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Overhead Cycles</span>
-                    <span className="font-mono text-yellow-400">{formatCycles(dma.overhead_cycles)}</span>
-                  </div>
+                  <div className="flex justify-between"><span className="text-navy-300">DMA Setup Cycles</span><span className="font-mono text-green-400">{formatCycles(dma.dma_setup_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">DMA Transfer Cycles</span><span className="font-mono text-white">{formatCycles(dma.dma_transfer_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">CPU Busy Cycles</span><span className="font-mono text-white">{formatCycles(dma.cpu_busy_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Completion Interrupt Overhead</span><span className="font-mono text-white">{formatCycles(dma.completion_interrupt_overhead)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Total Elapsed Cycles</span><span className="font-mono text-white font-semibold">{formatCycles(dma.total_elapsed_cycles)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Data Transferred</span><span className="font-mono text-white">{formatNumber(dma.data_transferred)} bytes</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">CPU Utilization</span><span className="font-mono text-emerald-400">{formatRatio(dma.cpu_utilization)}</span></div>
+                  <div className="flex justify-between"><span className="text-navy-300">Throughput</span><span className="font-mono text-blue-400">{formatThroughput(dma.throughput)}</span></div>
+                  <div className="flex justify-between pt-2 border-t border-navy-700/50"><span className="text-navy-300">Overhead Cycles</span><span className="font-mono text-yellow-400">{formatCycles(dma.overhead_cycles)}</span></div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-secondary/50 border border-purple-500/20 rounded-xl p-5 mb-6">
+            {/* Comparison */}
+            <div className="section card-hover mb-6" style={{ borderColor: 'rgba(168, 85, 247, 0.3)' }}>
               <div className="flex items-center gap-2 mb-5">
-                <ArrowRight size={20} className="text-purple-400" />
+                <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                  <ArrowRight size={20} className="text-purple-400" />
+                </div>
                 <h3 className="text-lg font-semibold text-white">Comparison & Best Method</h3>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
-                <div className="bg-background/50 rounded-lg p-4 border border-primary/10">
-                  <p className="text-sm text-gray-400">PIO vs Interrupt</p>
+                <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-4">
+                  <p className="text-sm text-navy-400">PIO vs Interrupt</p>
                   <p className="text-2xl font-bold text-cyan-400 mt-1">{formatSpeedup(comparison.pio_vs_interrupt_speedup)}</p>
                 </div>
-                <div className="bg-background/50 rounded-lg p-4 border border-primary/10">
-                  <p className="text-sm text-gray-400">PIO vs DMA</p>
+                <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-4">
+                  <p className="text-sm text-navy-400">PIO vs DMA</p>
                   <p className="text-2xl font-bold text-blue-400 mt-1">{formatSpeedup(comparison.pio_vs_dma_speedup)}</p>
                 </div>
-                <div className="bg-background/50 rounded-lg p-4 border border-primary/10">
-                  <p className="text-sm text-gray-400">Interrupt vs DMA</p>
+                <div className="rounded-xl bg-navy-900/50 border border-navy-700/50 p-4">
+                  <p className="text-sm text-navy-400">Interrupt vs DMA</p>
                   <p className="text-2xl font-bold text-purple-400 mt-1">{formatSpeedup(comparison.interrupt_vs_dma_speedup)}</p>
                 </div>
-                <div className="bg-background/50 rounded-lg p-4 border border-primary/10">
-                  <p className="text-sm text-gray-400">Best Method</p>
+                <div className="rounded-xl bg-navy-900/50 border border-emerald-500/30 p-4">
+                  <p className="text-sm text-navy-400">Best Method</p>
                   <p className="text-xl font-bold text-emerald-400 mt-1">{comparison.best_method || '—'}</p>
                 </div>
               </div>
             </div>
 
-            <div className="bg-secondary/50 border border-primary/20 rounded-xl p-6">
-              <h3 className="text-lg font-semibold text-primary mb-5">Simulation Summary</h3>
+            {/* Summary */}
+            <div className="section card-hover mb-6">
+              <h3 className="section-title">Simulation Summary</h3>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-5">
                 <div>
-                  <p className="text-sm text-gray-400">Total Cycles</p>
-                  <p className="text-2xl font-bold text-cyan-400 mt-1">{formatNumber(result.summary?.total_cycles)}</p>
+                  <p className="text-sm text-navy-400">Total Cycles</p>
+                  <p className="text-3xl font-bold text-cyan-400 mt-1">{formatNumber(result.summary?.total_cycles)}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-400">Elapsed Time</p>
-                  <p className="text-2xl font-bold text-blue-400 mt-1">{result.summary?.elapsed_ms ?? '—'} ms</p>
+                  <p className="text-sm text-navy-400">Elapsed Time</p>
+                  <p className="text-3xl font-bold text-blue-400 mt-1">{result.summary?.elapsed_ms ?? '—'} ms</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-400">Total Fare</p>
-                  <p className="text-2xl font-bold text-purple-400 mt-1">₹{(result.summary?.total_fare || 0).toFixed(2)}</p>
+                  <p className="text-sm text-navy-400">Total Fare</p>
+                  <p className="text-3xl font-bold text-purple-400 mt-1">₹{(result.summary?.total_fare || 0).toFixed(2)}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-400">Status</p>
-                  <p className="text-2xl font-bold text-emerald-400 mt-1">{result.status || 'Completed'}</p>
+                  <p className="text-sm text-navy-400">Status</p>
+                  <p className="text-3xl font-bold text-emerald-400 mt-1">{result.status || 'Completed'}</p>
                 </div>
               </div>
             </div>
-          </section>
+
+            {/* Navigation to Analytics */}
+            <div className="text-center">
+              <Link
+                to={`/analytics/${result.simulation_id}`}
+                className="btn-secondary inline-flex"
+              >
+                <BarChart3 size={18} />
+                View Detailed Analytics
+              </Link>
+            </div>
+          </motion.section>
         )}
       </div>
     </motion.div>

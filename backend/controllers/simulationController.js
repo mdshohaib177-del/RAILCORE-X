@@ -562,80 +562,155 @@ async function exportCsvHandler(req, res) {
   return res.send(csvContent);
 }
 
+function calculateIEEE754(value, type = 'single') {
+  const number = Number(value);
+
+  if (!Number.isFinite(number) && !Number.isNaN(number)) {
+    // Infinity is a valid IEEE 754 value.
+  }
+
+  const buffer = new ArrayBuffer(type === 'double' ? 8 : 4);
+  const view = new DataView(buffer);
+
+  let binary;
+
+  if (type === 'double') {
+    view.setFloat64(0, number, false);
+    binary = view.getBigUint64(0, false).toString(2).padStart(64, '0');
+  } else {
+    view.setFloat32(0, number, false);
+    binary = view.getUint32(0, false).toString(2).padStart(32, '0');
+  }
+
+  const exponentBits = type === 'double'
+    ? binary.slice(1, 12)
+    : binary.slice(1, 9);
+
+  const exponent = parseInt(exponentBits, 2);
+  const maxExponent = type === 'double' ? 2047 : 255;
+
+  let classification;
+
+  if (exponent === maxExponent) {
+    classification = Number.isNaN(number) ? 'NaN' : 'Infinity';
+  } else if (exponent === 0) {
+    classification = number === 0 ? 'Zero' : 'Subnormal';
+  } else {
+    classification = 'Normal';
+  }
+
+  return { binary, classification };
+}
+
+
 async function decomposeHandler(req, res) {
   try {
-    const { value, type } = req.body;
-    if (value === undefined || value === null) {
+    const { value, type = 'single' } = req.body;
+
+    if (value === undefined || value === null || value === '') {
       return res.status(400).json({ error: 'Value is required' });
     }
 
-    // Run a minimal simulation to get IEEE754 data
-    const config = {
-      workload: { request_count: 1, pattern: 'sequential', seed: 42 },
-      io: { dma_enabled: true, interrupt_latency_cycles: 4, dma_bandwidth_bytes: 1000000000, programmed_io_cycles_per_byte: 1, device_latency_cycles: 10, interrupt_vector_base: 128 },
-      cache: { l1_size: 32768, l1_block_size: 64, l1_associativity: 4, l1_replacement: 'LRU', l2_size: 524288, l2_block_size: 64, l2_associativity: 8, l2_replacement: 'LRU', l3_size: 8388608, l3_block_size: 64, l3_associativity: 16, l3_replacement: 'FIFO' },
-      memory: { page_size: 4096, physical_memory_mb: 4096, swap_size_mb: 2048, tlb_size: 64, tlb_replacement: 'LRU', page_replacement: 'LRU' }
-    };
+    const number = Number(value);
 
-    // Set the value as fare_base to trigger IEEE754 computation
-    config.workload.fare_base = parseFloat(value);
-    if (type === 'double') config.workload.fare_base = parseFloat(value) * 2;
-
-    const { id, result } = await runSimulationWithArgs(config);
-    const ieee754 = result.ieee754_stats || {};
-
-    let binaryRepr, classification;
-    if (type === 'single') {
-      binaryRepr = ieee754.binary32_representations?.[0] || '—';
-      classification = ieee754.comparison?.best_method || '—';
-    } else {
-      binaryRepr = ieee754.binary64_representations?.[0] || '—';
-      classification = '—';
+    if (Number.isNaN(number)) {
+      return res.status(400).json({ error: 'Enter a valid number' });
     }
 
-    res.json({
-      binary: binaryRepr,
-      classification,
-      calculations: ieee754.calculations || 0,
-      precisionErrors: ieee754.precision_errors || 0,
-      binary32Ops: ieee754.binary32_ops || 0,
-      binary64Ops: ieee754.binary64_ops || 0,
-      singleToDoubleConversions: ieee754.single_to_double_conversions || 0,
-      doubleToSingleConversions: ieee754.double_to_single_conversions || 0
+    if (!['single', 'double'].includes(type)) {
+      return res.status(400).json({ error: 'Invalid precision type' });
+    }
+
+    const result = calculateIEEE754(number, type);
+
+    return res.json({
+      binary: result.binary,
+      classification: result.classification,
+      calculations: 1,
+      precisionErrors: type === 'single' && Math.fround(number) !== number ? 1 : 0,
+      binary32Ops: type === 'single' ? 1 : 0,
+      binary64Ops: type === 'double' ? 1 : 0,
+      singleToDoubleConversions: 0,
+      doubleToSingleConversions: 0
     });
   } catch (error) {
     console.error('Decompose error:', error);
-    res.status(500).json({ error: 'Decomposition failed' });
+    return res.status(500).json({
+      error: 'Decomposition failed',
+      message: error.message
+    });
   }
 }
+
+
 
 async function classifyHandler(req, res) {
   try {
-    const { value, type } = req.body;
-    if (value === undefined || value === null) {
-      return res.status(400).json({ error: 'Value is required' });
+    const { value, type = 'single' } = req.body;
+
+    if (value === undefined || value === null || value === '') {
+      return res.status(400).json({
+        error: 'Value is required'
+      });
     }
 
-    const config = {
-      workload: { request_count: 1, pattern: 'sequential', seed: 42 },
-      io: { dma_enabled: true, interrupt_latency_cycles: 4, dma_bandwidth_bytes: 1000000000, programmed_io_cycles_per_byte: 1, device_latency_cycles: 10, interrupt_vector_base: 128 },
-      cache: { l1_size: 32768, l1_block_size: 64, l1_associativity: 4, l1_replacement: 'LRU', l2_size: 524288, l2_block_size: 64, l2_associativity: 8, l2_replacement: 'LRU', l3_size: 8388608, l3_block_size: 64, l3_associativity: 16, l3_replacement: 'FIFO' },
-      memory: { page_size: 4096, physical_memory_mb: 4096, swap_size_mb: 2048, tlb_size: 64, tlb_replacement: 'LRU', page_replacement: 'LRU' }
-    };
+    if (!['single', 'double'].includes(type)) {
+      return res.status(400).json({
+        error: 'Invalid precision type'
+      });
+    }
 
-    config.workload.fare_base = parseFloat(value);
-    if (type === 'double') config.workload.fare_base = parseFloat(value) * 2;
+    const number = Number(value);
 
-    const { id, result } = await runSimulationWithArgs(config);
-    const ieee754 = result.ieee754_stats || {};
-    const classification = ieee754.classification || ieee754.comparison?.best_method || '—';
+    if (Number.isNaN(number)) {
+      return res.status(400).json({
+        error: 'Enter a valid number'
+      });
+    }
 
-    res.json({ classification });
+    const buffer = new ArrayBuffer(type === 'double' ? 8 : 4);
+    const view = new DataView(buffer);
+
+    let exponent;
+
+    if (type === 'double') {
+      view.setFloat64(0, number, false);
+      const bits = view.getBigUint64(0, false);
+      exponent = Number((bits >> 52n) & 0x7FFn);
+    } else {
+      view.setFloat32(0, number, false);
+      const bits = view.getUint32(0, false);
+      exponent = (bits >>> 23) & 0xFF;
+    }
+
+    const maxExponent = type === 'double' ? 2047 : 255;
+
+    let classification;
+
+    if (exponent === maxExponent) {
+      classification = Number.isNaN(number)
+        ? 'NaN'
+        : 'Infinity';
+    } else if (exponent === 0) {
+      classification = number === 0
+        ? 'Zero'
+        : 'Subnormal';
+    } else {
+      classification = 'Normal';
+    }
+
+    return res.json({ classification });
+
   } catch (error) {
     console.error('Classify error:', error);
-    res.status(500).json({ error: 'Classification failed' });
+
+    return res.status(500).json({
+      error: 'Classification failed',
+      message: error.message
+    });
   }
 }
+
 
 async function precisionCompareHandler(req, res) {
   try {

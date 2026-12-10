@@ -1,7 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowLeftIcon, Calendar, Clock, Activity, TrendingUp, ExternalLink } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Activity,
+  TrendingUp,
+  ExternalLink,
+  Download,
+  Database,
+  Cpu,
+  Zap,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  Filter,
+  X,
+  AlertCircle,
+} from 'lucide-react';
 import simulationApi from '../api/simulation.api';
 
 function formatDate(dateString) {
@@ -10,7 +27,7 @@ function formatDate(dateString) {
 }
 
 function formatNumber(num) {
-  if (num === null || num === undefined) return 'N/A';
+  if (num === null || num === undefined) return '—';
   if (typeof num === 'number') {
     if (num > 1000000) return `${(num / 1000000).toFixed(2)}M`;
     if (num > 1000) return `${(num / 1000).toFixed(2)}K`;
@@ -21,14 +38,14 @@ function formatNumber(num) {
 
 function StatusBadge({ status }) {
   const colors = {
-    completed: 'bg-green-500/20 text-green-400',
-    failed: 'bg-red-500/20 text-red-400',
-    running: 'bg-yellow-500/20 text-yellow-400',
-    queued: 'bg-blue-500/20 text-blue-400'
+    completed: 'badge-success',
+    failed: 'badge-error',
+    running: 'badge-warning',
+    queued: 'badge-info',
   };
 
   return (
-    <span className={`px-2 py-1 rounded-full text-xs font-medium ${colors[status] || colors.queued}`}>
+    <span className={`badge ${colors[status] || colors.queued}`}>
       {status?.toUpperCase() || 'UNKNOWN'}
     </span>
   );
@@ -37,7 +54,10 @@ function StatusBadge({ status }) {
 function SimulationHistory() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [expandedFilters, setExpandedFilters] = useState(false);
 
   useEffect(() => {
     loadHistory();
@@ -45,6 +65,7 @@ function SimulationHistory() {
 
   async function loadHistory() {
     setLoading(true);
+    setError('');
     try {
       const data = await simulationApi.getHistory();
       setHistory(data);
@@ -76,18 +97,46 @@ function SimulationHistory() {
     }
   };
 
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this simulation?')) return;
+    try {
+      await simulationApi.deleteSimulation(id);
+      setHistory(history.filter(h => h.id !== id));
+    } catch (err) {
+      console.error('Delete failed:', err);
+    }
+  };
+
+  const filteredHistory = history.filter(item => {
+    const matchesSearch = !searchQuery ||
+      (item.experiment_name && item.experiment_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (item.id && item.id.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  const statuses = ['all', 'completed', 'failed', 'running', 'queued'];
+
   if (loading) {
     return (
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="p-6 lg:p-8"
+        className="min-h-screen pt-20 pb-8 px-6 lg:px-8"
       >
         <div className="max-w-6xl mx-auto">
-          <h1 className="text-3xl font-bold text-primary mb-8">Simulation History</h1>
+          <div className="flex items-center gap-3 mb-8">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center">
+              <Activity size={28} className="text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-white">Simulation History</h1>
+              <p className="text-navy-300">Historical simulation runs and their results</p>
+            </div>
+          </div>
           <div className="text-center py-12">
-            <div className="animate-spin w-12 h-12 border-2 border-primary border-t-transparent rounded-full mx-auto" />
-            <p className="text-gray-400 mt-4">Loading history...</p>
+            <div className="animate-spin w-12 h-12 border-2 border-cyan-500 border-t-transparent rounded-full mx-auto" />
+            <p className="text-navy-400 mt-4">Loading history...</p>
           </div>
         </div>
       </motion.div>
@@ -99,12 +148,24 @@ function SimulationHistory() {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="p-6 lg:p-8"
+        className="min-h-screen pt-20 pb-8 px-6 lg:px-8"
       >
         <div className="max-w-6xl mx-auto">
-          <h1 className="text-3xl font-bold text-primary mb-8">Simulation History</h1>
-          <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-6">
-            <p className="text-red-400">{error}</p>
+          <div className="flex items-center gap-3 mb-8">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center">
+              <Activity size={28} className="text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-white">Simulation History</h1>
+              <p className="text-navy-300">Historical simulation runs and their results</p>
+            </div>
+          </div>
+          <div className="p-5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-300 flex gap-3">
+            <AlertCircle size={22} className="shrink-0" />
+            <div>
+              <h3 className="font-semibold">Error</h3>
+              <p className="text-sm mt-1">{error}</p>
+            </div>
           </div>
         </div>
       </motion.div>
@@ -113,115 +174,234 @@ function SimulationHistory() {
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="p-6 lg:p-8"
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      className="min-h-screen pt-20 pb-8 px-6 lg:px-8"
     >
       <div className="max-w-6xl mx-auto">
-        <div className="flex items-center mb-6">
-          <Link to="/" className="text-gray-400 hover:text-primary transition-colors">
-            <ArrowLeftIcon className="w-5 h-5 inline mr-2" />
-            Dashboard
+        {/* Header */}
+        <div className="mb-8">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 mb-6 text-navy-300 hover:text-cyan-400 transition-colors"
+          >
+            <ArrowLeft size={18} />
+            Back to Dashboard
           </Link>
-          <span className="mx-2 text-gray-600">/</span>
-          <span className="text-gray-400">Simulation History</span>
+
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center">
+              <Activity size={28} className="text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-white">Simulation History</h1>
+              <p className="text-navy-300">Historical simulation runs and their results</p>
+            </div>
+          </div>
         </div>
 
-        <motion.div
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          className="mb-8"
-        >
-          <h1 className="text-3xl font-bold text-primary mb-2">Simulation History</h1>
-          <p className="text-gray-400">Historical simulation runs and their results</p>
-        </motion.div>
-
-        {history.length === 0 ? (
-          <div className="bg-secondary/50 rounded-xl border border-primary/20 p-12 text-center">
-            <Activity className="w-16 h-16 text-primary/30 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-primary mb-2">No simulations yet</h3>
-            <p className="text-gray-400 mb-4">Run your first simulation to see history here.</p>
-            <Link
-              to="/workload"
-              className="inline-block px-6 py-3 bg-gradient-to-r from-primary to-cyan-500 text-white rounded-lg font-semibold hover:scale-105 transition-transform"
+        {/* Filters */}
+        <section className="section card-hover mb-8">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="section-title">
+              <Filter size={22} className="text-cyan-400" />
+              Filters & Search
+            </h2>
+            <button
+              onClick={() => setExpandedFilters(!expandedFilters)}
+              className="btn-ghost"
             >
-              Run New Simulation
-            </Link>
+              {expandedFilters ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              <span className="hidden sm:inline">{expandedFilters ? 'Collapse' : 'Expand'}</span>
+            </button>
+          </div>
+
+          <AnimatePresence>
+            {expandedFilters && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.3 }}
+                className="overflow-hidden"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-4">
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-navy-500" size={20} />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      placeholder="Search by experiment name or simulation ID..."
+                      className="input pl-12"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Status Filter</label>
+                    <select
+                      value={statusFilter}
+                      onChange={e => setStatusFilter(e.target.value)}
+                      className="select"
+                    >
+                      {statuses.map(s => (
+                        <option key={s} value={s}>
+                          {s === 'all' ? 'All Statuses' : s.charAt(0).toUpperCase() + s.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                {(searchQuery || statusFilter !== 'all') && (
+                  <div className="flex items-center gap-2">
+                    {searchQuery && (
+                      <span className="badge badge-info flex items-center gap-1">
+                        Search: {searchQuery}
+                        <X size={14} onClick={() => setSearchQuery('')} />
+                      </span>
+                    )}
+                    {statusFilter !== 'all' && (
+                      <span className="badge badge-info flex items-center gap-1">
+                        Status: {statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)}
+                        <X size={14} onClick={() => setStatusFilter('all')} />
+                      </span>
+                    )}
+                    <button
+                      onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}
+                      className="btn-ghost ml-auto text-sm"
+                    >
+                      Clear All
+                    </button>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+
+        {/* History List */}
+        {filteredHistory.length === 0 ? (
+          <div className="section card-hover text-center py-16">
+            <Activity className="w-16 h-16 text-navy-500 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-white mb-2">
+              {history.length === 0 ? 'No simulations yet' : 'No matching simulations'}
+            </h3>
+            <p className="text-navy-400 mb-6">
+              {history.length === 0
+                ? 'Run your first simulation to see history here.'
+                : 'Try adjusting your filters or search query.'}
+            </p>
+            {history.length === 0 && (
+              <Link
+                to="/workload"
+                className="btn-primary inline-flex"
+              >
+                <Play size={18} />
+                Run New Simulation
+              </Link>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
-            {history.map((item, idx) => (
-              <motion.div
-                key={item.id || idx}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.05 }}
-                className="bg-secondary/50 rounded-xl border border-primary/20 p-6 hover:border-primary/40 transition-all"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-semibold text-primary">{item.experiment_name || `Simulation ${item.id?.slice(0, 8)}`}</h3>
-                      <StatusBadge status={item.status} />
-                    </div>
-                    <div className="flex items-center gap-6 text-sm text-gray-400">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
-                        {formatDate(item.completed_at || item.started_at)}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Activity className="w-4 h-4" />
-                        {formatNumber(item.total_cycles)} cycles
-                      </span>
-                      {item.total_fare && (
+            <AnimatePresence>
+              {filteredHistory.map((item, idx) => (
+                <motion.div
+                  key={item.id || idx}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -20 }}
+                  transition={{ delay: idx * 0.05 }}
+                  className="section card-hover"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center flex-wrap gap-3 mb-3">
+                        <h3 className="text-lg font-semibold text-white truncate">
+                          {item.experiment_name || `Simulation ${item.id?.slice(0, 8)}`}
+                        </h3>
+                        <StatusBadge status={item.status} />
+                        {item.id && (
+                          <span className="font-mono text-xs text-navy-500 bg-navy-900/50 px-2 py-1 rounded">
+                            {item.id}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-6 text-sm text-navy-300">
                         <span className="flex items-center gap-1">
-                          <TrendingUp className="w-4 h-4" />
-                          ₹{formatNumber(item.total_fare)} fare
+                          <Calendar size={14} />
+                          {formatDate(item.completed_at || item.started_at)}
                         </span>
-                      )}
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-4 h-4" />
-                        {item.elapsed_ms ? `${item.elapsed_ms}ms` : 'N/A'}
-                      </span>
-                    </div>
-                    {item.workload && (
-                      <div className="text-xs text-gray-500 mt-1">
-                        Pattern: {item.workload} | Request Count: {item.request_count || 'N/A'}
+                        <span className="flex items-center gap-1">
+                          <Cpu size={14} />
+                          {formatNumber(item.total_cycles)} cycles
+                        </span>
+                        {item.total_fare && (
+                          <span className="flex items-center gap-1">
+                            <TrendingUp size={14} className="text-amber-400" />
+                            <span className="text-amber-400">₹{formatNumber(item.total_fare)}</span>
+                          </span>
+                        )}
+                        <span className="flex items-center gap-1">
+                          <Clock size={14} />
+                          {item.elapsed_ms ? `${item.elapsed_ms}ms` : 'N/A'}
+                        </span>
+                        {item.workload && (
+                          <span className="flex items-center gap-1 text-navy-500">
+                            <Database size={14} />
+                            Pattern: {item.workload}
+                          </span>
+                        )}
+                        {item.request_count && (
+                          <span className="flex items-center gap-1 text-navy-500">
+                            <Zap size={14} />
+                            {formatNumber(item.request_count)} req
+                          </span>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    </div>
 
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={`/analytics/${item.id || idx}`}
-                      className="px-3 py-1 text-sm bg-primary/20 text-primary rounded hover:bg-primary/30 transition-colors"
-                    >
-                      View Details
-                    </Link>
-                    <div className="relative group">
-                      <button className="px-3 py-1 text-sm bg-secondary/40 text-gray-300 rounded hover:bg-secondary/60 transition-colors">
-                        Export
-                      </button>
-                      <div className="absolute right-0 top-12 bg-secondary/80 rounded-lg p-2 shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
-                        <button
-                          onClick={() => handleExport(item.id || idx, 'json')}
-                          className="block w-full px-3 py-1 text-sm text-left hover:bg-primary/20 rounded"
-                        >
-                          Export JSON
+                    <div className="flex items-center gap-2 lg:ml-4">
+                      <Link
+                        to={`/analytics/${item.id}`}
+                        className="btn-secondary"
+                      >
+                        <ExternalLink size={16} />
+                        Details
+                      </Link>
+                      <div className="relative group">
+                        <button className="btn-ghost p-2">
+                          <Download size={18} />
                         </button>
-                        <button
-                          onClick={() => handleExport(item.id || idx, 'csv')}
-                          className="block w-full px-3 py-1 text-sm text-left hover:bg-primary/20 rounded"
-                        >
-                          Export CSV
-                        </button>
+                        <div className="absolute right-0 top-full mt-2 bg-navy-900/95 backdrop-blur-xl border border-navy-700/50 rounded-lg p-2 shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-10 min-w-[140px]">
+                          <button
+                            onClick={() => handleExport(item.id, 'json')}
+                            className="block w-full px-3 py-2 text-sm text-left text-navy-200 hover:bg-navy-800/50 rounded flex items-center gap-2"
+                          >
+                            <Database size={16} className="text-blue-400" />
+                            Export JSON
+                          </button>
+                          <button
+                            onClick={() => handleExport(item.id, 'csv')}
+                            className="block w-full px-3 py-2 text-sm text-left text-navy-200 hover:bg-navy-800/50 rounded flex items-center gap-2"
+                          >
+                            <ExternalLink size={16} className="text-green-400" />
+                            Export CSV
+                          </button>
+                          <div className="border-t border-navy-700/50 my-1" />
+                          <button
+                            onClick={() => handleDelete(item.id)}
+                            className="block w-full px-3 py-2 text-sm text-left text-red-400 hover:bg-red-500/10 rounded flex items-center gap-2"
+                          >
+                            <AlertCircle size={16} />
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
         )}
       </div>
